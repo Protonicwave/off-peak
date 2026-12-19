@@ -19,7 +19,7 @@ const store = createStore(new DynamoDBClient({
 try {
   await store.prepare();
 } catch (error) {
-  console.error("The database is not answering. Start it with: docker compose up -d");
+  console.error("The database is not answering. Start it with: docker compose up -d --wait");
   throw error;
 }
 

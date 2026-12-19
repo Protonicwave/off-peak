@@ -6,5 +6,10 @@ services:
     command: -jar DynamoDBLocal.jar -sharedDb -dbPath /data
     ports: ["127.0.0.1:8000:8000"]
     volumes: [forecasts:/data]
+    healthcheck:
+      # Any answer will do, even a refusal, because it shows the database is listening.
+      test: ["CMD", "curl", "-s", "-o", "/dev/null", "http://localhost:8000"]
+      interval: 1s
+      retries: 30
 volumes:
   forecasts:

@@ -9,13 +9,15 @@ It runs on a laptop for now. Hosting and a public record of how accurate the for
 You need [Node.js](https://nodejs.org/) 24 or later, [pnpm](https://pnpm.io/) and [Docker](https://www.docker.com/).
 
 ```
-docker compose up -d
+docker compose up -d --wait
 pnpm install
 pnpm build
 pnpm start
 ```
 
 Open http://localhost:3000. No account or key is needed.
+
+On Windows, double-clicking `off-peak.bat` does all of this, including starting Docker Desktop.
 
 To work on the page, leave `pnpm start` running and run `pnpm dev` beside it.
 
