@@ -53,3 +53,10 @@ test("finds the region of a postcode", async (t) => {
   fake.answer(502, () => ({}));
   await assert.rejects(source.regionOf("NG7"), /answered 502/);
 });
+
+test("asks about central London districts with the letter the source needs", async (t) => {
+  const { fake, source } = await fakeSource(t);
+  fake.answer(200, () => ({ data: [{ regionid: 13 }] }));
+  for (const outward of ["SW1", "W1", "WC2", "EC4", "SW1P", "SW11", "E1"]) assert.equal(await source.regionOf(outward), 13);
+  assert.deepEqual(fake.requests, ["SW1A", "W1A", "WC2A", "EC4A", "SW1P", "SW11", "E1"].map((asked) => `/regional/postcode/${asked}`));
+});

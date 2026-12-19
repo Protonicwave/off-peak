@@ -5,15 +5,14 @@ import { REGIONS } from "../shared/regions.ts";
 import { answer, facts, JOBS, notice, type Job } from "../shared/wording.ts";
 import { Figures } from "./Figures.tsx";
 import { Notes } from "./Notes.tsx";
+import { rememberedPlace, rememberPlace, type Place } from "./place.ts";
 import { PostcodeField } from "./PostcodeField.tsx";
 import { Question } from "./Question.tsx";
 import { Strip } from "./Strip.tsx";
 import { useForecast } from "./useForecast.ts";
 
-const EAST_MIDLANDS = 9;
-
 export function App() {
-  const [region, setRegion] = useState(EAST_MIDLANDS);
+  const [{ postcode, region }, setPlace] = useState(rememberedPlace);
   const [job, setJob] = useState<Job>("wash");
   const [slots, setSlots] = useState(4);
   const [daytime, setDaytime] = useState(true);
@@ -50,7 +49,14 @@ export function App() {
           {warning && <p className="notice">{warning}</p>}
         </section>
         <div className="wrap question">
-          <PostcodeField place={place} onRegion={asking(setRegion)} />
+          <PostcodeField
+            postcode={postcode}
+            regionName={place}
+            onFound={asking((found: Place) => {
+              setPlace(found);
+              rememberPlace(found);
+            })}
+          />
           <Question
             job={job}
             slots={slots}
@@ -66,6 +72,7 @@ export function App() {
         <section className="wrap" aria-label="Carbon forecast">
           <Strip
             plan={plan}
+            place={place}
             daytime={daytime}
             loading={!latest}
             tried={triedSlot !== null && plan.allowed.includes(triedSlot) ? triedSlot : null}
@@ -73,7 +80,7 @@ export function App() {
           />
           {forecast && plan.values.length > 0 && (
             <>
-              <p className="facts">{facts(plan, forecast, place)}</p>
+              <p className="facts">{facts(plan, forecast)}</p>
               <Figures plan={plan} />
             </>
           )}

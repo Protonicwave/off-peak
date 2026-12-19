@@ -111,7 +111,7 @@ button { cursor: pointer; touch-action: manipulation; }
   min-height: 48px; border-radius: var(--r-control);
   border: 1px solid var(--ink-quiet); background: var(--casing);
 }
-.field { width: 6.5rem; padding-inline: var(--s3); font-size: 1.125rem; text-transform: uppercase; }
+.field { width: 7rem; padding-inline: var(--s3); font-size: 1.125rem; text-transform: uppercase; }
 .field[aria-invalid="true"] { border: 2px solid var(--alert); }
 .key { padding-inline: var(--s4); transition: background-color var(--dur-1); }
 .key:hover { background: var(--casing-lit); box-shadow: inset 0 0 0 1px var(--ink-quiet); }
@@ -121,7 +121,9 @@ button { cursor: pointer; touch-action: manipulation; }
   box-shadow: none; cursor: not-allowed;
 }
 .hint { margin-top: var(--s2); font-size: 1rem; color: var(--ink-quiet); max-width: 30ch; }
-.hint.error { color: var(--alert); font-weight: 700; }
+/* The zero width keeps a long name or message from pushing the other questions along. */
+#region { width: 0; min-width: 100%; color: var(--ink); font-weight: 700; }
+#region.error { color: var(--alert); }
 .jobs { display: flex; }
 .jobs label { position: relative; flex: 1 1 auto; }
 .jobs input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
@@ -149,7 +151,6 @@ button { cursor: pointer; touch-action: manipulation; }
   padding: var(--s5) clamp(12px, 2.6vw, 36px) var(--s5);
 }
 .measure { font-size: 1.125rem; line-height: 1.3; margin-bottom: var(--s3); }
-.measure span { display: inline-block; font-size: var(--step--1); font-weight: 400; color: var(--ink-quiet); }
 .turns {
   display: grid; cursor: pointer; touch-action: pan-y;
   border-radius: var(--r-control); user-select: none; -webkit-user-select: none;
@@ -160,6 +161,7 @@ button { cursor: pointer; touch-action: manipulation; }
 .plot { position: relative; height: 128px; align-items: end; }
 @media (min-width: 800px) { .plot { height: 144px; } }
 .turns.flat .plot { height: 48px; }
+.turns.fixed { cursor: default; }
 .bar { height: 100%; padding-inline: 1px; display: flex; align-items: flex-end; }
 .bar::before {
   content: ""; width: 100%; height: max(2px, calc(var(--v) * 64%)); background: var(--bar);

@@ -56,6 +56,12 @@ export function answer(plan: Plan, place: string, job: Job, daytime: boolean): A
   };
 }
 
+/** How much the best time saves over starting now, short enough for the chart. Nothing if it rounds to no saving. */
+export function saving(plan: Plan, best: number): string {
+  const percent = percentLess(mean(plan, 0), mean(plan, best));
+  return percent === 0 ? "" : `${percent}% less`;
+}
+
 /** What the page says about a start time the visitor is trying out. */
 export function comparison(plan: Plan, tried: number): { when: string; result: string } {
   const { best, flat, now } = plan;
@@ -66,6 +72,13 @@ export function comparison(plan: Plan, tried: number): { when: string; result: s
     when: tried === 0 ? "Starting now" : `Starting at ${clock(start)} ${dayName(start, now)}`,
     result: `${carbon}, finishing ${tried === 0 ? "by" : "at"} ${clock(finish)}${otherDay(finish, start, now)}.`,
   };
+}
+
+/** Why the tabs cannot move when the job fits in one place only. */
+export function onlyStart(plan: Plan, daytime: boolean): string {
+  const end = timeOf(plan, plan.values.length);
+  const advice = plan.slots > 1 ? "Try a shorter job, or check back later." : "Check back later.";
+  return `This is the only ${daytime ? "daytime " : ""}start that fits before the forecast ends at ${clock(end)} ${dayName(end, plan.now)}. ${advice}`;
 }
 
 /** A warning about the forecast, or null if there is nothing wrong with it. */
@@ -82,18 +95,20 @@ export function notice(plan: Plan, { collectedAt }: Forecast): string | null {
   return null;
 }
 
-export function facts(plan: Plan, { collectedAt }: Forecast, place: string): string {
+export function facts(plan: Plan, { collectedAt }: Forecast): string {
   const { now, values } = plan;
   const end = timeOf(plan, values.length);
-  return `Grams of CO₂ per kWh of electricity in ${place}. Forecast collected at ${clock(collectedAt)} ${dayName(collectedAt, now)}. It reaches ${clock(end)} ${dayName(end, now)}.`;
+  return `Forecast collected at ${clock(collectedAt)} ${dayName(collectedAt, now)}. It reaches ${clock(end)} ${dayName(end, now)}.`;
 }
 
 const otherDay = (finish: number, start: number, now: number) =>
   dayName(finish, now) === dayName(start, now) ? "" : ` ${dayName(finish, now)}`;
 
+const percentLess = (from: number, to: number) => (from === 0 ? 0 : Math.round((1 - to / from) * 100));
+
 function change(from: number, to: number): string {
   if (from === 0 && to > 0) return "more carbon than";
-  const percent = from === 0 ? 0 : Math.round((1 - to / from) * 100);
+  const percent = percentLess(from, to);
   if (percent === 0) return "about the same carbon as";
   return percent > 0 ? `${percent}% less carbon than` : `${-percent}% more carbon than`;
 }

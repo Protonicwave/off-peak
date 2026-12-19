@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { HALF_HOUR } from "../src/shared/forecast.ts";
 import { makePlan } from "../src/shared/plan.ts";
-import { answer, comparison, facts, notice } from "../src/shared/wording.ts";
+import { answer, comparison, facts, notice, onlyStart, saving } from "../src/shared/wording.ts";
 import { PAST_NOW, pastForecast } from "./past.ts";
 
 const EM = "the East Midlands";
@@ -13,6 +13,12 @@ test("gives the best time, the finish and the saving", () => {
     headline: "Start at 11:30am tomorrow",
     sentence: "Your 2 hour wash in the East Midlands would finish at 1:30pm, with 51% less carbon than starting now.",
   });
+});
+
+test("sums up the saving for the chart, unless it rounds to nothing", () => {
+  assert.equal(saving(makePlan(pastForecast(9), PAST_NOW, 4, true), 42), "51% less");
+  const forecast = starting("2026-12-19T15:00Z", [1000, 999]);
+  assert.equal(saving(makePlan(forecast, forecast.start, 1, true), 1), "");
 });
 
 test("names the finishing day when it differs from the starting day", () => {
@@ -64,6 +70,15 @@ test("compares a time being tried with the best one", () => {
   assert.equal(comparison(plan, 72).result, "2% more carbon than the best time, finishing at 4:30am.");
 });
 
+test("says why only one start fits", () => {
+  const words = (slots: number, daytime: boolean) => {
+    const forecast = starting("2026-12-19T16:00Z", Array(slots).fill(200));
+    return onlyStart(makePlan(forecast, forecast.start, slots, daytime), daytime);
+  };
+  assert.equal(words(4, true), "This is the only daytime start that fits before the forecast ends at 6pm today. Try a shorter job, or check back later.");
+  assert.equal(words(1, false), "This is the only start that fits before the forecast ends at 4:30pm today. Check back later.");
+});
+
 test("never divides by zero carbon", () => {
   const result = (values: number[], tried: number) => {
     const forecast = starting("2026-12-19T10:00Z", values);
@@ -86,7 +101,7 @@ test("warns about short and old forecasts only", () => {
 test("says when the forecast was collected and how far it reaches", () => {
   const forecast = { ...pastForecast(9), collectedAt: PAST_NOW + 7 * 60_000 };
   assert.equal(
-    facts(makePlan(forecast, PAST_NOW + 48 * HALF_HOUR, 4, true), forecast, EM),
-    "Grams of CO₂ per kWh of electricity in the East Midlands. Forecast collected at 2:37pm yesterday. It reaches 2:30pm tomorrow.",
+    facts(makePlan(forecast, PAST_NOW + 48 * HALF_HOUR, 4, true), forecast),
+    "Forecast collected at 2:37pm yesterday. It reaches 2:30pm tomorrow.",
   );
 });

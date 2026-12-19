@@ -3,6 +3,8 @@ import { HALF_HOUR, type Forecast } from "../shared/forecast.ts";
 import { REGIONS } from "../shared/regions.ts";
 
 const TIMEOUT = 10_000;
+/** Central London districts that the API only knows with a letter after them. Each has an A, such as SW1A. */
+const NEEDS_LETTER = /^(SW1|W1|WC[12]|EC[1-4])$/;
 
 const time = z.string().transform((text) => Date.parse(text)).pipe(z.number().multipleOf(HALF_HOUR));
 const intensity = z.object({ forecast: z.number().nonnegative() });
@@ -49,7 +51,7 @@ export function createSource(address: string) {
 
     /** The region a postcode is in, or null if the source does not cover it. */
     async regionOf(outward: string): Promise<number | null> {
-      const response = await ask(`/regional/postcode/${outward}`);
+      const response = await ask(`/regional/postcode/${outward}${NEEDS_LETTER.test(outward) ? "A" : ""}`);
       if (response.status === 400) return null;
       if (!response.ok) throw new Error(`The source answered ${response.status}`);
       return postcodeAnswer.parse(await response.json()).data[0].regionid;
