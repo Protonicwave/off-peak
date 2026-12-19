@@ -1,16 +1,20 @@
 import { CfnOutput, Duration, RemovalPolicy, Stack, type StackProps } from "aws-cdk-lib";
 import { CfnBudget } from "aws-cdk-lib/aws-budgets";
+import { ComparisonOperator, TreatMissingData } from "aws-cdk-lib/aws-cloudwatch";
+import { SnsAction } from "aws-cdk-lib/aws-cloudwatch-actions";
 import { AttributeType, BillingMode, Table } from "aws-cdk-lib/aws-dynamodb";
 import { Code, Function, FunctionUrlAuthType, Runtime } from "aws-cdk-lib/aws-lambda";
 import { LogGroup, RetentionDays } from "aws-cdk-lib/aws-logs";
 import { Schedule, ScheduleExpression } from "aws-cdk-lib/aws-scheduler";
 import { LambdaInvoke } from "aws-cdk-lib/aws-scheduler-targets";
+import { Topic } from "aws-cdk-lib/aws-sns";
+import { EmailSubscription } from "aws-cdk-lib/aws-sns-subscriptions";
 import type { Construct } from "constructs";
 
 interface Props extends StackProps {
   /** The folder that `pnpm build:lambda` fills. */
   code: string;
-  /** Who hears about any spending. */
+  /** Who hears about any spending, and when collection stops. */
   alertEmail: string;
 }
 
@@ -61,6 +65,19 @@ export class OffPeakStack extends Stack {
       schedule: ScheduleExpression.rate(Duration.minutes(30)),
       target: new LambdaInvoke(collector),
     });
+
+    const alerts = new Topic(this, "Alerts");
+    alerts.addSubscription(new EmailSubscription(alertEmail));
+    alerts.node.addDependency(budget);
+    // A success counts as 0 errors, so a lowest value of 1 means that every try in the hour failed.
+    collector.metricErrors({ period: Duration.hours(1), statistic: "Minimum" }).createAlarm(this, "CollectionStopped", {
+      alarmDescription: "Off-Peak has not collected a forecast for six hours. The collector's log says why.",
+      threshold: 1,
+      comparisonOperator: ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+      evaluationPeriods: 6,
+      // No tries at all is also a stop.
+      treatMissingData: TreatMissingData.BREACHING,
+    }).addAlarmAction(new SnsAction(alerts));
 
     const { url } = web.addFunctionUrl({ authType: FunctionUrlAuthType.NONE });
     new CfnOutput(this, "Address", { value: url });
