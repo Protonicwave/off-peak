@@ -8,13 +8,10 @@ const hour = formatter("en-GB", { hour: "2-digit", hourCycle: "h23" });
 const clockName = formatter("en-GB", { hour: "2-digit", timeZoneName: "short" });
 const isoDate = formatter("sv-SE", { dateStyle: "short" });
 const weekday = formatter("en-GB", { weekday: "long" });
-const shortWeekday = formatter("en-GB", { weekday: "short" });
 const dayAndMonth = formatter("en-GB", { day: "numeric", month: "long" });
 
 /** The hour in the UK, from 0 to 23. */
 export const ukHour = (time: number) => Number(hour.format(time));
-
-export const shortDay = (time: number) => shortWeekday.format(time);
 
 /** A UK time in GOV.UK style: 11:30am, midday, midnight. */
 export function clock(time: number): string {
@@ -38,6 +35,12 @@ export function dayName(time: number, now: number): string {
   if (days === 1) return "tomorrow";
   if (days === -1) return "yesterday";
   return `on ${Math.abs(days) < 7 ? weekday.format(time) : dayAndMonth.format(time)}`;
+}
+
+/** The same day as a label of its own: Today, Tomorrow, Wednesday. */
+export function dayLabel(time: number, now: number): string {
+  const name = dayName(time, now).replace("on ", "");
+  return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
 /** UK calendar days are counted, because a day has 23 or 25 hours when the clocks change. */

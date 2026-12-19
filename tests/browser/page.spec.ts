@@ -52,6 +52,61 @@ test("fits the screen in two rows of 24 hours, or four of 12 on a phone", async 
   expect(spare).toBe(0);
 });
 
+test("says what the bars measure and which day each row starts in", async ({ page }, { project }) => {
+  await open(page);
+  await expect(page.getByRole("heading", { name: "Carbon from electricity: shorter bars are cleaner g of CO₂ per kWh" })).toBeVisible();
+  await expect(page.locator(".days span:visible")).toHaveText(project.name === "phone"
+    ? ["Today", "Tomorrow", "Tomorrow", "Tomorrow", "Wednesday", "Wednesday"]
+    : ["Today", "Tomorrow", "Tomorrow", "Wednesday"]);
+});
+
+/** Labels that overlap each other or leave the panel. */
+const clashes = (page: Page) => page.evaluate(() => {
+  const panel = document.querySelector(".casing")!.getBoundingClientRect();
+  const found: string[] = [];
+  for (const kind of [".reading", ".days span", ".axis span"]) {
+    const labels = [...document.querySelectorAll(kind)].map((label) => ({ text: label.textContent, box: label.getBoundingClientRect() })).filter(({ box }) => box.width);
+    labels.forEach(({ text, box }, i) => {
+      if (box.left < panel.left || box.right > panel.right || box.top < panel.top) found.push(`${text} leaves the panel`);
+      for (const other of labels.slice(i + 1)) {
+        if (box.left < other.box.right && other.box.left < box.right && box.top < other.box.bottom && other.box.top < box.bottom) found.push(`${text} overlaps ${other.text}`);
+      }
+    });
+  }
+  return found;
+});
+
+test("keeps its labels apart at every time of day", async ({ page }) => {
+  const served = await open(page);
+  for (let i = 0; i < 48; i += 1) {
+    const now = PAST_NOW + (i * HOUR) / 2;
+    served.forecast = { ...pastForecast(9), collectedAt: now, start: now };
+    await page.clock.setFixedTime(now);
+    await page.reload();
+    await expect(page.locator(".facts")).toBeVisible();
+    expect(await clashes(page), new Date(now).toISOString()).toEqual([]);
+  }
+});
+
+test("writes the best time over its own bars", async ({ page }) => {
+  await open(page);
+  const reading = (await page.locator(".reading.is-best").boundingBox())!;
+  const bars = await page.locator(".bar.best").evaluateAll((all) => [all[0]!.getBoundingClientRect().left, all.at(-1)!.getBoundingClientRect().right]);
+  expect(Math.abs(reading.x - bars[0]!)).toBeLessThan(16);
+  expect(reading.x).toBeLessThan(bars[1]!);
+});
+
+test("keeps its readings apart wherever the tabs are", async ({ page }) => {
+  await open(page);
+  await page.getByLabel("Daytime only").uncheck();
+  await strip(page).press("Home");
+  const later = page.getByRole("button", { name: "Later" });
+  while (await later.isEnabled()) {
+    expect(await clashes(page), await page.locator(".try").innerText()).toEqual([]);
+    await later.click();
+  }
+});
+
 test("says what it is doing while the forecast loads", async ({ page }) => {
   let release = () => {};
   const held = new Promise<void>((resolve) => { release = resolve; });

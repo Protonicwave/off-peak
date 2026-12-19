@@ -1,14 +1,14 @@
 import { useRef, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { isNight, mean, timeOf, type Plan } from "../shared/plan.ts";
-import { clock, dayName, shortDay, ukHour } from "../shared/times.ts";
+import { clock, dayLabel, dayName, ukHour } from "../shared/times.ts";
 import { comparison } from "../shared/wording.ts";
 
 const CELLS = 24;
 const HALVES = [0, 1, 2, 3];
 /** The tallest bar fills this much of the plot, which leaves room for a reading above it. */
-const FULL_HEIGHT = 78;
-/** Readings closer than this many half hours would overlap. */
-const READING_WIDTH = 6;
+const FULL_HEIGHT = 64;
+/** On a phone, a reading or the name of a day takes up to this many half hours. */
+const LABEL_WIDTH = 7;
 
 interface Props {
   plan: Plan;
@@ -95,6 +95,7 @@ export function Strip({ plan, daytime, loading, tried, onTry }: Props) {
 
   return (
     <div className="casing">
+      <h2 className="measure">Carbon from electricity: shorter bars are cleaner <span>g of CO₂ per kWh</span></h2>
       <div
         ref={turns}
         className={flat ? "turns flat" : "turns"}
@@ -178,7 +179,7 @@ function Half({ n, plan, daytime, loading, chosen, tried }: HalfProps) {
         ))}
         {readings(plan, tried).filter(({ slot }) => Math.floor(slot / CELLS) === n).map(({ slot, best }) => (
           <span key={slot} className={best ? "reading is-best" : "reading"} style={readingPlace(values, slot, ceiling)}>
-            {Math.round(mean(plan, slot))} g
+            {slot > 0 && <span className="when">{clock(timeOf(plan, slot))}</span>} {Math.round(mean(plan, slot))} g{slot === 0 && " now"}
           </span>
         ))}
       </div>
@@ -211,11 +212,20 @@ function Half({ n, plan, daytime, loading, chosen, tried }: HalfProps) {
           const onTheHour = new Date(time).getUTCMinutes() === 0;
           if (!onTheHour || hour % 3 || c > 20 || i < 5) return null;
           return (
-            <span key={i} className={hour === 0 ? "day" : undefined} style={{ left: `${(c / CELLS) * 100}%` }}>
-              {hour === 0 ? shortDay(time) : clock(time)}
-            </span>
+            <span key={i} style={{ left: `${(c / CELLS) * 100}%` }}>{clock(time)}</span>
           );
         })}
+      </div>
+      <div className="days">
+        {dayStarts(plan, cells).map(({ c, midnight }) => (
+          <span
+            key={c}
+            className={midnight ? undefined : "carried"}
+            style={{ "--c": c } as CSSProperties}
+          >
+            {dayLabel(timeOf(plan, cells[c]!), plan.now)}
+          </span>
+        ))}
       </div>
     </div>
   );
@@ -223,25 +233,38 @@ function Half({ n, plan, daytime, loading, chosen, tried }: HalfProps) {
 
 const within = (i: number, start: number | null, slots: number) => start !== null && i >= start && i < start + slots;
 
+/** Where to name the day: at midnight, and at the start unless midnight comes too soon after it. */
+function dayStarts(plan: Plan, cells: number[]): { c: number; midnight: boolean }[] {
+  const midnight = cells.findIndex((i) => clock(timeOf(plan, i)) === "midnight");
+  const starts = [];
+  if (midnight < 0 || midnight >= LABEL_WIDTH) starts.push({ c: 0, midnight: false });
+  if (midnight >= 0) starts.push({ c: midnight, midnight: true });
+  return starts;
+}
+
 /** The starts whose carbon is written above the bars: the one being tried, then the best and now where there is room. */
 function readings({ best, flat }: Plan, tried: number | null): Reading[] {
-  const clear = (a: number) => tried === null || Math.abs(a - tried) >= READING_WIDTH;
+  const clear = (a: number) => tried === null || apart(a, tried);
   const shown: Reading[] = [];
   if (tried !== null) shown.push({ slot: tried, best: false });
   if (flat || best === null) return shown;
   if (clear(best)) shown.push({ slot: best, best: true });
-  if (best >= READING_WIDTH && clear(0)) shown.push({ slot: 0, best: false });
+  if (apart(best, 0) && clear(0)) shown.push({ slot: 0, best: false });
   return shown;
 }
 
-/** A reading sits just above the tallest bar it crosses, and stays inside its half. */
+/** On a phone, a reading starts at its own half hour, or far enough back to stay inside its half. */
+const readingStart = (slot: number) => Math.min(slot % CELLS, CELLS - LABEL_WIDTH);
+
+const apart = (a: number, b: number) =>
+  Math.floor(a / CELLS) !== Math.floor(b / CELLS) || Math.abs(readingStart(a) - readingStart(b)) >= LABEL_WIDTH;
+
+/** A reading sits just above the tallest bar it could cross. */
 function readingPlace(values: number[], slot: number, ceiling: number): CSSProperties {
   const c = slot % CELLS;
-  const atEnd = c > CELLS - READING_WIDTH;
-  const from = slot - c + (atEnd ? CELLS - READING_WIDTH : c);
-  const tallest = Math.max(...values.slice(from, from + READING_WIDTH));
-  const bottom = `${(tallest / ceiling) * FULL_HEIGHT}%`;
-  return atEnd ? { right: 0, bottom } : { left: `${(c / CELLS) * 100}%`, bottom };
+  const from = slot - c + readingStart(slot);
+  const tallest = Math.max(...values.slice(from, from + LABEL_WIDTH));
+  return { "--c": c, bottom: `${(tallest / ceiling) * FULL_HEIGHT}%` } as CSSProperties;
 }
 
 /** Groups neighbours with the same text. */
