@@ -217,6 +217,41 @@ test("ignores the answer to a postcode that has been replaced", async ({ page })
   await expect(page.locator("#region")).toHaveText("North Scotland");
 });
 
+test("names the postcode in use while another is typed, and when the region stays the same", async ({ page }) => {
+  await open(page);
+  const showing = page.locator("#region");
+  await expect(showing).toHaveText("Showing NG7: East Midlands");
+  await page.getByLabel("First half of your postcode").fill("DE1");
+  await expect(showing).toHaveText("Showing NG7: East Midlands");
+  await page.route("/api/postcodes/DE1", (route) => route.fulfill({ json: { region: 9 } }));
+  await findRegion(page, "DE1 2AB");
+  await expect(showing).toHaveText("Showing DE1: East Midlands");
+  await findRegion(page, "BT1");
+  await expect(showing).toContainText("Still showing DE1: East Midlands");
+});
+
+test("remembers the last postcode it found", async ({ page }) => {
+  await open(page);
+  await findRegion(page, "IV1");
+  await expect(headline(page)).toHaveText("Any time is fine");
+  await findRegion(page, "BT1");
+  await expect(page.locator("#region")).toContainText("No forecast for BT1.");
+  await page.reload();
+  await expect(page.locator("#region")).toHaveText("Showing IV1: North Scotland");
+  await expect(page.getByLabel("First half of your postcode")).toHaveValue("IV1");
+  await expect(headline(page)).toHaveText("Any time is fine");
+});
+
+test("works in a browser that blocks storage", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "localStorage", { get() { throw new DOMException("Blocked", "SecurityError"); } });
+  });
+  await open(page);
+  await expect(headline(page)).toHaveText("Start at 11:30am tomorrow");
+  await findRegion(page, "IV1");
+  await expect(headline(page)).toHaveText("Any time is fine");
+});
+
 test("allows the night only when asked, with the fire service warning", async ({ page }) => {
   await open(page);
   const daytime = page.getByLabel("Daytime only");
