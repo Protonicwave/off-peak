@@ -73,6 +73,7 @@ export function App() {
           <Strip
             plan={plan}
             place={place}
+            job={job}
             daytime={daytime}
             loading={!latest}
             tried={triedSlot !== null && plan.allowed.includes(triedSlot) ? triedSlot : null}

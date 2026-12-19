@@ -114,6 +114,7 @@ button { cursor: pointer; touch-action: manipulation; }
 .field { width: 7rem; padding-inline: var(--s3); font-size: 1.125rem; text-transform: uppercase; }
 .field[aria-invalid="true"] { border: 2px solid var(--alert); }
 .key { padding-inline: var(--s4); transition: background-color var(--dur-1); }
+a.key { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 .key:hover { background: var(--casing-lit); box-shadow: inset 0 0 0 1px var(--ink-quiet); }
 .key:active { background: var(--slot); }
 .key[disabled] {
