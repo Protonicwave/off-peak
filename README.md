@@ -2,7 +2,7 @@
 
 Off-Peak tells people in Great Britain the cleanest time to use electricity. You enter the first half of your postcode and choose a job, such as a 2 hour wash, and the page opens with the answer: "Start at 11:30am tomorrow". The cleanest time is the one with the lowest carbon intensity, which is how much carbon dioxide is released for each unit of electricity used.
 
-It runs on a laptop for now. The next steps are to host it and to publish a record of how accurate the forecasts were.
+It is live at https://b5wdl7wff3lbmaexzfpuvrcmua0kprmx.lambda-url.eu-west-2.on.aws/. The next step is to publish a record of how accurate the forecasts were.
 
 ## Run it
 
