@@ -1,7 +1,8 @@
 import { useRef, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
+import { calendarFile } from "../shared/calendar.ts";
 import { isNight, timeOf, type Plan } from "../shared/plan.ts";
 import { clock, dayLabel, dayName, ukHour } from "../shared/times.ts";
-import { comparison, onlyStart, saving } from "../shared/wording.ts";
+import { comparison, JOBS, onlyStart, saving, type Job } from "../shared/wording.ts";
 
 const CELLS = 24;
 const HALVES = [0, 1, 2, 3];
@@ -13,6 +14,7 @@ const LABEL_WIDTH = 7;
 interface Props {
   plan: Plan;
   place: string;
+  job: Job;
   daytime: boolean;
   loading: boolean;
   /** The half hour being tried, or null for the best one. */
@@ -25,7 +27,7 @@ interface Reading {
   best: boolean;
 }
 
-export function Strip({ plan, place, daytime, loading, tried, onTry }: Props) {
+export function Strip({ plan, place, job, daytime, loading, tried, onTry }: Props) {
   const { values, slots, allowed, best, flat } = plan;
   const turns = useRef<HTMLDivElement>(null);
   /** Which of the chosen tabs is being dragged, counted from the first. */
@@ -100,7 +102,9 @@ export function Strip({ plan, place, daytime, loading, tried, onTry }: Props) {
 
   return (
     <div className="casing">
-      <h2 className="measure">Carbon from electricity in {place}: shorter bars are cleaner</h2>
+      <h2 className="measure">
+        {plan.backup ? "Wind and solar power across Great Britain: taller bars are cleaner" : `Carbon from electricity in ${place}: shorter bars are cleaner`}
+      </h2>
       <div
         ref={turns}
         className={`turns${flat ? " flat" : ""}${allowed.length < 2 ? " fixed" : ""}`}
@@ -144,6 +148,15 @@ export function Strip({ plan, place, daytime, loading, tried, onTry }: Props) {
               Back to best time
             </button>
           )}
+          {chosen !== null && chosen > 0 && (
+            <a
+              className="key"
+              download="off-peak.ics"
+              href={`data:text/calendar;charset=utf-8,${encodeURIComponent(calendarFile(JOBS[job].noun, timeOf(plan, chosen), slots, plan.now))}`}
+            >
+              Add to calendar
+            </a>
+          )}
         </div>
       </div>
       <p className="visually-hidden" id="strip-help">Use the arrow keys to try another start time.</p>
@@ -151,7 +164,7 @@ export function Strip({ plan, place, daytime, loading, tried, onTry }: Props) {
   );
 }
 
-interface HalfProps extends Omit<Props, "place" | "onTry"> {
+interface HalfProps extends Omit<Props, "place" | "job" | "onTry"> {
   /** Which 12 hours this is, counted from now. */
   n: number;
   chosen: number | null;

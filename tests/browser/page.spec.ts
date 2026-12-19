@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import type { Forecast } from "../../src/shared/forecast.ts";
 import { PAST_NOW, pastForecast } from "../past.ts";
@@ -12,6 +13,7 @@ async function open(page: Page, forecast: Forecast | null = pastForecast(9), now
     if (route.request().url().endsWith("/1")) return route.fulfill({ json: pastForecast(1) });
     return served.forecast ? route.fulfill({ json: served.forecast }) : route.fulfill({ status: 503, json: {} });
   });
+  await page.route("/api/evenings", (route) => route.fulfill({ json: [] }));
   await page.route("/api/postcodes/*", (route) => {
     const postcode = route.request().url().split("/").at(-1);
     if (postcode === "IV1") return route.fulfill({ json: { region: 1 } });
@@ -346,4 +348,56 @@ test("puts the time being tried back to the best one when the question changes",
   await page.getByRole("button", { name: "Earlier" }).click();
   await page.getByRole("button", { name: "30 minutes longer" }).click();
   await expect(page.getByRole("button", { name: "Back to best time" })).toBeDisabled();
+});
+
+test("goes by wind and solar when the carbon forecast runs short, and says so", async ({ page }) => {
+  const values = [9000, 9100, 9200, 9300, 9400, 12_000, 12_500, 12_500, 12_000, 9000, 8000, 7000, 6000];
+  await open(page, { ...pastForecast(9), values, backup: true });
+  await expect(headline(page)).toHaveText("Start at 5pm today");
+  await expect(page.locator(".notice")).toContainText("This is a rougher guide than usual.");
+  await expect(page.getByRole("heading", { name: "Wind and solar power across Great Britain: taller bars are cleaner" })).toBeVisible();
+  await expect(page.locator(".reading")).toHaveText(["5pm"]);
+  expect(await clashes(page)).toEqual([]);
+  await page.getByText("See every half hour as a table").click();
+  await expect(page.getByRole("columnheader", { name: "GW of wind and solar" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "9.1", exact: true })).toBeVisible();
+});
+
+test("adds the chosen start to a calendar, unless it is now", async ({ page }) => {
+  await open(page);
+  const link = page.getByRole("link", { name: "Add to calendar" });
+  const saved = async () => {
+    const [download] = await Promise.all([page.waitForEvent("download"), link.click()]);
+    expect(download.suggestedFilename()).toBe("off-peak.ics");
+    return readFileSync(await download.path(), "utf8");
+  };
+  expect(await saved()).toContain("DTSTART:20261124T113000Z");
+  await page.getByRole("radio", { name: "Car charge" }).check();
+  await page.getByRole("button", { name: "Earlier" }).click();
+  expect(await saved()).toContain("SUMMARY:Start the car charge");
+  await strip(page).press("Home");
+  await expect(link).toHaveCount(0);
+});
+
+test("publishes the accuracy record, misses included", async ({ page }) => {
+  await open(page);
+  await expect(page.getByText("No evening has been checked yet.")).toBeVisible();
+
+  const at = Date.parse("2026-11-22T18:00Z");
+  const result = { start: at + 17 * HOUR, suggested: 100, sixPm: 200, best: 80 };
+  await page.route("/api/evenings", (route) => route.fulfill({
+    json: [{ at, backup: true, result }, { at: at - 24 * HOUR, backup: false, result: null }],
+  }));
+  await page.reload();
+  const accuracy = page.locator("#accuracy");
+  await expect(accuracy).toContainText("Over 1 evening, the suggested start had 50% less carbon than starting at 6pm.");
+  await accuracy.getByText("See every evening as a table").click();
+  await expect(accuracy.getByRole("row").nth(1)).toHaveText(/22 Nov 2026.*11am the next day \(backup\).*50% less.*60% less/);
+  await expect(accuracy.getByRole("row").nth(2)).toHaveText(/21 Nov 2026.*No answer/);
+  const spare = await page.evaluate(() => document.documentElement.clientWidth - document.documentElement.scrollWidth);
+  expect(spare).toBe(0);
+
+  await page.route("/api/evenings", (route) => route.fulfill({ status: 503, json: {} }));
+  await page.reload();
+  await expect(accuracy).toContainText("The record cannot be loaded at the moment.");
 });

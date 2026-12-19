@@ -114,6 +114,7 @@ button { cursor: pointer; touch-action: manipulation; }
 .field { width: 7rem; padding-inline: var(--s3); font-size: 1.125rem; text-transform: uppercase; }
 .field[aria-invalid="true"] { border: 2px solid var(--alert); }
 .key { padding-inline: var(--s4); transition: background-color var(--dur-1); }
+a.key { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 .key:hover { background: var(--casing-lit); box-shadow: inset 0 0 0 1px var(--ink-quiet); }
 .key:active { background: var(--slot); }
 .key[disabled] {
@@ -237,10 +238,13 @@ table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nu
 th, td { text-align: left; padding: var(--s2) var(--s4); font-weight: 400; }
 thead th { position: sticky; top: 0; background: var(--casing); font-weight: 700; }
 td:last-child, th:last-child { text-align: right; }
+#accuracy th, #accuracy td { padding-inline: var(--s2); }
+#accuracy td[colspan] { text-align: left; }
 tbody tr:nth-child(even) { background: var(--plate); }
 
 .notes { display: grid; gap: var(--s7) var(--s8); padding-block: var(--s9); }
 @media (min-width: 800px) { .notes { grid-template-columns: 7fr 5fr; } }
+.notes section { min-width: 0; }
 .notes h2 {
   font-size: var(--step-2); line-height: 1.15; letter-spacing: -0.015em;
   text-wrap: balance; margin-bottom: var(--s4);

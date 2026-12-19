@@ -16,6 +16,8 @@ export interface Plan {
   allowed: number[];
   best: number | null;
   flat: boolean;
+  /** Whether the values are wind and solar power, so that more is cleaner. */
+  backup: boolean;
 }
 
 export function makePlan(forecast: Forecast | null, clock: number, slots: number, daytime: boolean): Plan {
@@ -23,13 +25,15 @@ export function makePlan(forecast: Forecast | null, clock: number, slots: number
   const now = Math.max(clock, forecast?.collectedAt ?? 0);
   const start = Math.floor(now / HALF_HOUR) * HALF_HOUR;
   const values = forecast ? forecast.values.slice((start - forecast.start) / HALF_HOUR) : [];
-  const plan: Plan = { now, start, values, slots, allowed: [], best: null, flat: values.length > 0 && Math.max(...values) <= FLAT_LIMIT };
+  const backup = forecast?.backup ?? false;
+  const flat = !backup && values.length > 0 && Math.max(...values) <= FLAT_LIMIT;
+  const plan: Plan = { now, start, values, slots, allowed: [], best: null, flat, backup };
 
   for (let s = 0; s + slots <= values.length; s += 1) {
     if (!daytime || !runsAtNight(plan, s)) plan.allowed.push(s);
   }
   for (const s of plan.allowed) {
-    if (plan.best === null || mean(plan, s) < mean(plan, plan.best)) plan.best = s;
+    if (plan.best === null || (backup ? mean(plan, s) > mean(plan, plan.best) : mean(plan, s) < mean(plan, plan.best))) plan.best = s;
   }
   return plan;
 }
@@ -39,7 +43,7 @@ export const timeOf = (plan: Plan, i: number) => plan.start + i * HALF_HOUR;
 /** The half hour by which a job is over. One started now, part of the way through a half hour, needs one more. */
 export const finishOf = ({ now, start, slots }: Plan, s: number) => s + slots + (s === 0 && now > start ? 1 : 0);
 
-/** Average carbon over a job started in half hour s. */
+/** Average carbon, or wind and solar power, over a job started in half hour s. */
 export const mean = ({ values, slots }: Plan, s: number) =>
   values.slice(s, s + slots).reduce((a, b) => a + b, 0) / slots;
 

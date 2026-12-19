@@ -16,7 +16,13 @@ export const regional = (count: number) => ({
   data: periods(count, { regions: Array.from({ length: 18 }, (_, i) => ({ regionid: i + 1, intensity: { forecast: 100 + i } })) }),
 });
 
-/** A stand-in for the Carbon Intensity API on a real socket. Change `handle` to change how it behaves. */
+/** Wind and solar in Elexon's own shape, newest first as it sends them. Each half hour has 100 MW more than the one before. */
+export const windAndSolar = (count: number) => ({
+  data: periods(count, {}).flatMap(({ from }, i) => [["Solar", 0], ["Wind Offshore", 8000], ["Wind Onshore", 4000 + 100 * i]]
+    .map(([psrType, quantity]) => ({ startTime: from, psrType, quantity }))).reverse(),
+});
+
+/** A stand-in for the Carbon Intensity API and Elexon on a real socket. Change `handle` to change how it behaves. */
 export async function fakeSource(t: TestContext) {
   const fake = {
     requests: [] as string[],
@@ -24,8 +30,11 @@ export async function fakeSource(t: TestContext) {
     answer(status: number, body: (path: string) => unknown) {
       fake.handle = (request, response) => response.writeHead(status).end(JSON.stringify(body(request.url!)));
     },
-    /** Answers both forecast routes with this many half hours. */
-    healthy: (count: number) => fake.answer(200, (path) => (path.startsWith("/regional") ? regional(count) : national(count))),
+    /** Answers every forecast route with this many half hours. */
+    healthy: (count: number) => fake.answer(200, (path) => {
+      if (path.startsWith("/forecast")) return windAndSolar(count);
+      return path.startsWith("/regional") ? regional(count) : national(count);
+    }),
   };
   const server = createServer((request, response) => {
     fake.requests.push(request.url!);
@@ -37,5 +46,5 @@ export async function fakeSource(t: TestContext) {
     server.close();
   });
   const address = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  return { fake, address, source: createSource(address) };
+  return { fake, address, source: createSource(address, address) };
 }

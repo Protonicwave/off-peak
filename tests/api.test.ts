@@ -34,3 +34,16 @@ test("asks the source about each postcode once, so that known ones work when it 
   assert.deepEqual(await lookUp("hello"), [404, undefined]);
   assert.deepEqual(fake.requests, ["/regional/postcode/NG7", "/regional/postcode/LE1", "/regional/postcode/BT1"]);
 });
+
+test("serves the backup when the region's forecast runs short, and the accuracy record", async (t) => {
+  const { source } = await fakeSource(t);
+  const { store } = await testStore(t);
+  const api = createApi(source, store);
+  const backup = { ...pastForecast(1), values: [12_000] };
+  await store.saveForecast("backup", backup);
+  assert.deepEqual(await (await api.request("/api/forecasts/9")).json(), { ...backup, backup: true });
+  assert.deepEqual(await (await api.request("/api/evenings")).json(), []);
+  const evening = { at: backup.start, backup: true, result: null };
+  await store.saveEvening(evening);
+  assert.deepEqual(await (await api.request("/api/evenings")).json(), [evening]);
+});
