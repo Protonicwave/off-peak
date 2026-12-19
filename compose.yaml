@@ -1,0 +1,10 @@
+services:
+  database:
+    image: amazon/dynamodb-local:3.1.0
+    # The image's own user cannot write to a named volume.
+    user: root
+    command: -jar DynamoDBLocal.jar -sharedDb -dbPath /data
+    ports: ["127.0.0.1:8000:8000"]
+    volumes: [forecasts:/data]
+volumes:
+  forecasts:

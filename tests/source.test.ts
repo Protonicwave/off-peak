@@ -1,0 +1,55 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { fakeSource, national, NOW, periods, regional } from "./fake-source.ts";
+
+const START = Date.parse("2026-12-19T15:00Z");
+
+test("reads national and regional forecasts", async (t) => {
+  const { fake, source } = await fakeSource(t);
+  fake.healthy(2);
+  assert.deepEqual(await source.national(NOW), { collectedAt: NOW, start: START, values: [130, 130] });
+  const regions = await source.regional(NOW);
+  assert.equal(regions.size, 14);
+  assert.deepEqual(regions.get(9), { collectedAt: NOW, start: START, values: [108, 108] });
+  assert.deepEqual(fake.requests, ["/intensity/2026-12-19T15:10Z/fw48h", "/regional/intensity/2026-12-19T15:10Z/fw48h"]);
+});
+
+test("turns down forecasts it cannot trust", async (t) => {
+  const { fake, source } = await fakeSource(t);
+  const [first, second, third] = national(3).data;
+  const odd: [unknown, RegExp][] = [
+    [{}, /no forecast/],
+    [{ data: [] }, /no forecast/],
+    [{ data: [first, third] }, /gap/],
+    [{ data: [second, third] }, /present/],
+    [{ data: [{ ...first, from: "2026-12-19T14:30Z" }] }, /present/],
+    [{ data: [{ ...first, from: "soon" }] }, /invalid/i],
+    [{ data: periods(1, { intensity: { forecast: null } }) }, /invalid/i],
+    [{ data: periods(1, { intensity: { forecast: -5 } }) }, /too_small/],
+  ];
+  for (const [body, reason] of odd) {
+    fake.answer(200, () => body);
+    await assert.rejects(source.national(NOW), reason);
+  }
+  fake.answer(500, () => ({}));
+  await assert.rejects(source.national(NOW), /answered 500/);
+});
+
+test("turns down a regional forecast with a region missing", async (t) => {
+  const { fake, source } = await fakeSource(t);
+  fake.answer(200, () => ({ data: regional(2).data.map((period) => ({ ...period, regions: [] })) }));
+  await assert.rejects(source.regional(NOW), /leaves out region 1/);
+});
+
+test("finds the region of a postcode", async (t) => {
+  const { fake, source } = await fakeSource(t);
+  fake.answer(200, () => ({ data: [{ regionid: 9 }] }));
+  assert.equal(await source.regionOf("NG7"), 9);
+  assert.deepEqual(fake.requests, ["/regional/postcode/NG7"]);
+  fake.answer(400, () => ({}));
+  assert.equal(await source.regionOf("BT1"), null);
+  fake.answer(200, () => ({ data: [{ regionid: 18 }] }));
+  await assert.rejects(source.regionOf("NG7"), /invalid/i);
+  fake.answer(502, () => ({}));
+  await assert.rejects(source.regionOf("NG7"), /answered 502/);
+});

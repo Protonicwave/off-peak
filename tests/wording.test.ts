@@ -1,0 +1,92 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { HALF_HOUR } from "../src/shared/forecast.ts";
+import { makePlan } from "../src/shared/plan.ts";
+import { answer, comparison, facts, notice } from "../src/shared/wording.ts";
+import { PAST_NOW, pastForecast } from "./past.ts";
+
+const EM = "the East Midlands";
+const starting = (text: string, values: number[]) => ({ collectedAt: Date.parse(text), start: Date.parse(text), values });
+
+test("gives the best time, the finish and the saving", () => {
+  assert.deepEqual(answer(makePlan(pastForecast(9), PAST_NOW, 4, true), EM, "wash", true), {
+    headline: "Start at 11:30am tomorrow",
+    sentence: "Your 2 hour wash in the East Midlands would finish at 1:30pm, with 51% less carbon than starting now.",
+  });
+});
+
+test("names the finishing day when it differs from the starting day", () => {
+  const forecast = starting("2026-12-19T22:30Z", [300, 100, 100, 100, 100, 300]);
+  const { sentence } = answer(makePlan(forecast, forecast.start, 4, false), EM, "car", false);
+  assert.equal(sentence, "Your 2 hour car charge in the East Midlands would finish at 1am tomorrow, with 33% less carbon than starting now.");
+});
+
+test("says to start now, and allows for the minutes already gone", () => {
+  const forecast = starting("2026-12-19T15:00Z", [100, 100, 200, 300, 300, 300]);
+  const words = (minutes: number, daytime: boolean) =>
+    answer(makePlan(forecast, forecast.start + minutes * 60_000, 3, daytime), "London", "dry", daytime);
+  assert.deepEqual(words(0, true), {
+    headline: "Start now",
+    sentence: "Your 1½ hour drying load in London would finish by 4:30pm. No later daytime start in this forecast is cleaner.",
+  });
+  assert.equal(words(10, false).sentence, "Your 1½ hour drying load in London would finish by 5pm. No later start in this forecast is cleaner.");
+});
+
+test("says any time is fine when carbon stays very low", () => {
+  assert.deepEqual(answer(makePlan(pastForecast(1), PAST_NOW, 4, true), "North Scotland", "wash", true), {
+    headline: "Any time is fine",
+    sentence: "Electricity in North Scotland is forecast to stay very clean until 2:30pm on Wednesday, so there is nothing to gain by waiting.",
+  });
+});
+
+test("suggests what would help when no slot is long enough", () => {
+  const sentence = (start: string, count: number, daytime: boolean) => {
+    const forecast = starting(start, Array(count).fill(100));
+    const { headline, sentence } = answer(makePlan(forecast, forecast.start, 4, daytime), EM, "other", daytime);
+    assert.equal(headline, "No slot is long enough");
+    return sentence;
+  };
+  assert.equal(sentence("2026-12-19T16:30Z", 3, false), "The forecast reaches 6pm today, which leaves no room for a 2 hour job. Try a shorter one.");
+  assert.equal(sentence("2026-12-19T16:30Z", 3, true), "The forecast reaches 6pm today, which leaves no daytime room for a 2 hour job. Try a shorter one.");
+  assert.equal(sentence("2026-12-19T22:00Z", 8, true), "The forecast reaches 2am tomorrow, which leaves no daytime room for a 2 hour job. Try a shorter one, or allow the night.");
+});
+
+test("admits when there is no forecast", () => {
+  const plan = makePlan(null, PAST_NOW, 4, true);
+  assert.equal(answer(plan, EM, "wash", true).headline, "No forecast at the moment");
+  assert.equal(notice(plan, pastForecast(9)), null);
+});
+
+test("compares a time being tried with the best one", () => {
+  const plan = makePlan(pastForecast(9), PAST_NOW + 60_000, 4, false);
+  assert.deepEqual(comparison(plan, 0), { when: "Starting now", result: "181% more carbon than the best time, finishing by 5pm." });
+  assert.deepEqual(comparison(plan, 42), { when: "Starting at 11:30am tomorrow", result: "37% more carbon than the best time, finishing at 1:30pm." });
+  assert.equal(comparison(plan, 72).result, "2% more carbon than the best time, finishing at 4:30am.");
+});
+
+test("never divides by zero carbon", () => {
+  const result = (values: number[], tried: number) => {
+    const forecast = starting("2026-12-19T10:00Z", values);
+    return comparison(makePlan(forecast, forecast.start, 1, false), tried).result;
+  };
+  assert.equal(result([0, 90, 0], 1), "more carbon than the best time, finishing at 11am.");
+  assert.equal(result([0, 90, 0], 2), "about the same carbon as the best time, finishing at 11:30am.");
+  assert.equal(result([0, 9, 0], 1), "just as clean, finishing at 11am.");
+});
+
+test("warns about short and old forecasts only", () => {
+  const full = pastForecast(9);
+  const warning = (forecast: typeof full, age: number) => notice(makePlan(forecast, PAST_NOW + age * HALF_HOUR, 4, true), forecast);
+  assert.equal(warning(full, 0), null);
+  assert.equal(warning(full, 3), null);
+  assert.equal(warning({ ...full, values: full.values.slice(0, 7) }, 0), "The forecast only reaches 6pm today. A cleaner time may appear when the rest arrives.");
+  assert.equal(warning(full, 19), "This forecast is 9 hours old. The source has not sent a usable one since, so Off-Peak is using the last good one and will keep trying.");
+});
+
+test("says when the forecast was collected and how far it reaches", () => {
+  const forecast = { ...pastForecast(9), collectedAt: PAST_NOW + 7 * 60_000 };
+  assert.equal(
+    facts(makePlan(forecast, PAST_NOW + 48 * HALF_HOUR, 4, true), forecast, EM),
+    "Grams of CO₂ per kWh of electricity in the East Midlands. Forecast collected at 2:37pm yesterday. It reaches 2:30pm tomorrow.",
+  );
+});
