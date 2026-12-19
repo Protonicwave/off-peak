@@ -31,6 +31,18 @@ pnpm test:browser
 
 `pnpm test` needs the database running. `pnpm test:browser` needs Google Chrome installed.
 
+## Put it on AWS
+
+This creates public resources in the London region of your own AWS account. It needs the [AWS command line](https://aws.amazon.com/cli/), signed in. In PowerShell:
+
+```
+$env:ALERT_EMAIL = "you@example.com"
+pnpm cdk bootstrap
+pnpm run deploy
+```
+
+The first command sets who is emailed if a month's bill passes one US cent. `bootstrap` is needed once per account. `deploy` prints the address of the page.
+
 ## Main decisions
 
 ### Keep every forecast
@@ -39,7 +51,7 @@ Each forecast is stored with the time it was collected. The source publishes pas
 
 ### Treat a bad answer as no answer
 
-If the source is slow, down, empty or sends something malformed, nothing is stored and the last good forecast stays in use. The page says how old it is, and the collector tries again after 5 minutes instead of the usual 30.
+If the source is slow, down, empty or sends something malformed, nothing is stored and the last good forecast stays in use. The page says how old it is, and the collector tries again after 5 minutes instead of the usual 30. On AWS it tries again after one minute, then two more, then waits for the next half hour.
 
 ### Answer from a short forecast
 
@@ -60,6 +72,10 @@ Trying another time or length needs no request to the server, and a page that is
 ### Store the data in DynamoDB
 
 DynamoDB is a database that looks items up by key. That suits an app that only asks for the latest forecast for one area, and Amazon Web Services (AWS) has a free monthly allowance for it.
+
+### Stay inside the free allowances on AWS
+
+The page, its API and the collector run on AWS Lambda, which charges only while code is running. The database has a fixed capacity because its [free allowance](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html) does not cover paying per request. Lambda serves the page itself, so there is no separate file hosting to pay for. The spending alert is created before anything that could cost money. The database is kept even if everything else is deleted, because past forecasts cannot be collected again.
 
 ## Credits
 
