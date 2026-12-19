@@ -6,7 +6,7 @@ import { collect } from "./collector.ts";
 import { createSource } from "./source.ts";
 import { createStore } from "./store.ts";
 
-const source = createSource(process.env.SOURCE_ADDRESS!);
+const source = createSource(process.env.SOURCE_ADDRESS!, process.env.ELEXON_ADDRESS!);
 const store = createStore(new DynamoDBClient(), process.env.TABLE!);
 
 const app = createApi(source, store);

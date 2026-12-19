@@ -14,7 +14,7 @@ import type { Construct } from "constructs";
 interface Props extends StackProps {
   /** The folder that `pnpm build:lambda` fills. */
   code: string;
-  /** Who hears about any spending, and when collection stops. */
+  /** Who hears about any spending, and when collection stops or the forecast runs short. */
   alertEmail: string;
 }
 
@@ -52,14 +52,18 @@ export class OffPeakStack extends Stack {
       handler: `lambda.${handler}`,
       memorySize: 512,
       timeout,
-      environment: { TABLE: table.tableName, SOURCE_ADDRESS: "https://api.carbonintensity.org.uk" },
+      environment: {
+        TABLE: table.tableName,
+        SOURCE_ADDRESS: "https://api.carbonintensity.org.uk",
+        ELEXON_ADDRESS: "https://data.elexon.co.uk/bmrs/api/v1",
+      },
       logGroup: new LogGroup(this, `${name}Logs`, { retention: RetentionDays.ONE_MONTH, removalPolicy: RemovalPolicy.DESTROY }),
     });
     // Each allows for the 10 seconds that the source is given to answer.
     const web = run("Web", "web", Duration.seconds(15));
     const collector = run("Collector", "collector", Duration.seconds(30));
     table.grantReadWriteData(web);
-    table.grantWriteData(collector);
+    table.grantReadWriteData(collector);
 
     new Schedule(this, "HalfHourly", {
       schedule: ScheduleExpression.rate(Duration.minutes(30)),
@@ -71,7 +75,7 @@ export class OffPeakStack extends Stack {
     alerts.node.addDependency(budget);
     // A success counts as 0 errors, so a lowest value of 1 means that every try in the hour failed.
     collector.metricErrors({ period: Duration.hours(1), statistic: "Minimum" }).createAlarm(this, "CollectionStopped", {
-      alarmDescription: "Off-Peak has not collected a forecast for six hours. The collector's log says why.",
+      alarmDescription: "Off-Peak has not collected every forecast in full for six hours. The collector's log says why.",
       threshold: 1,
       comparisonOperator: ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
       evaluationPeriods: 6,

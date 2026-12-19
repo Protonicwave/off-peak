@@ -8,7 +8,10 @@ import { createSource } from "./source.ts";
 import { createStore } from "./store.ts";
 
 const port = Number(process.env.PORT ?? 3000);
-const source = createSource(process.env.SOURCE_ADDRESS ?? "https://api.carbonintensity.org.uk");
+const source = createSource(
+  process.env.SOURCE_ADDRESS ?? "https://api.carbonintensity.org.uk",
+  process.env.ELEXON_ADDRESS ?? "https://data.elexon.co.uk/bmrs/api/v1",
+);
 const store = createStore(new DynamoDBClient({
   endpoint: "http://localhost:8000",
   region: "eu-west-2",

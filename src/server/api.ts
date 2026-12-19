@@ -9,9 +9,11 @@ export function createApi(source: Source, store: Store) {
   api.get("/api/forecasts/:region", async (c) => {
     const region = Number(c.req.param("region"));
     if (!(region in REGIONS)) return c.json({ error: "There is no such region" }, 404);
-    const forecast = await store.latestForecast(region);
+    const forecast = await store.usableForecast(region);
     return forecast ? c.json(forecast) : c.json({ error: "No forecast has been collected yet" }, 503);
   });
+
+  api.get("/api/evenings", async (c) => c.json(await store.evenings()));
 
   api.get("/api/postcodes/:postcode", async (c) => {
     const outward = outwardCode(c.req.param("postcode"));

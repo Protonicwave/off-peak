@@ -238,10 +238,13 @@ table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nu
 th, td { text-align: left; padding: var(--s2) var(--s4); font-weight: 400; }
 thead th { position: sticky; top: 0; background: var(--casing); font-weight: 700; }
 td:last-child, th:last-child { text-align: right; }
+#accuracy th, #accuracy td { padding-inline: var(--s2); }
+#accuracy td[colspan] { text-align: left; }
 tbody tr:nth-child(even) { background: var(--plate); }
 
 .notes { display: grid; gap: var(--s7) var(--s8); padding-block: var(--s9); }
 @media (min-width: 800px) { .notes { grid-template-columns: 7fr 5fr; } }
+.notes section { min-width: 0; }
 .notes h2 {
   font-size: var(--step-2); line-height: 1.15; letter-spacing: -0.015em;
   text-wrap: balance; margin-bottom: var(--s4);

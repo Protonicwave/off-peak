@@ -102,7 +102,9 @@ export function Strip({ plan, place, job, daytime, loading, tried, onTry }: Prop
 
   return (
     <div className="casing">
-      <h2 className="measure">Carbon from electricity in {place}: shorter bars are cleaner</h2>
+      <h2 className="measure">
+        {plan.backup ? "Wind and solar power across Great Britain: taller bars are cleaner" : `Carbon from electricity in ${place}: shorter bars are cleaner`}
+      </h2>
       <div
         ref={turns}
         className={`turns${flat ? " flat" : ""}${allowed.length < 2 ? " fixed" : ""}`}

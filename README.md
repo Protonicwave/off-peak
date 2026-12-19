@@ -2,7 +2,7 @@
 
 Off-Peak tells people in Great Britain the cleanest time to use electricity. You enter the first half of your postcode and choose a job, such as a 2 hour wash, and the page opens with the answer: "Start at 11:30am tomorrow". The cleanest time is the one with the lowest carbon intensity, which is how much carbon dioxide is released for each unit of electricity used.
 
-It is live at https://b5wdl7wff3lbmaexzfpuvrcmua0kprmx.lambda-url.eu-west-2.on.aws/. The next step is to publish a record of how accurate the forecasts were.
+It is live at https://b5wdl7wff3lbmaexzfpuvrcmua0kprmx.lambda-url.eu-west-2.on.aws/. The page also publishes how each evening's suggestion turned out.
 
 ## Run it
 
@@ -41,13 +41,17 @@ pnpm cdk bootstrap
 pnpm run deploy
 ```
 
-The first command sets who is emailed if a month's bill passes one US cent, or if no forecast has been collected for six hours. AWS sends that address a link, and the second alert stays silent until it is clicked. `bootstrap` is needed once per account. `deploy` prints the address of the page.
+The first command sets who is emailed if a month's bill passes one US cent, or if the forecasts have been missing or short for six hours. AWS sends that address a link, and the second alert stays silent until it is clicked. `bootstrap` is needed once per account. `deploy` prints the address of the page.
 
 ## Main decisions
 
 ### Keep every forecast
 
 Each forecast is stored with the time it was collected. The source publishes past figures, but they do not say how far ahead each one was forecast, so the only way to measure accuracy a day ahead is from our own copies. Accuracy can only be checked nationally, because the source publishes what really happened for Great Britain as a whole but not for each region. We therefore store the national forecast as well as the 14 regional ones.
+
+### Judge the suggestion, not the numbers
+
+The accuracy record takes what Off-Peak would have said at 6pm each evening for a 2 hour daytime wash, and compares it with starting at 6pm and with the best possible start. That is the choice a visitor makes, so it says more than an average error in grams. Evenings with no answer are listed too.
 
 ### Treat a bad answer as no answer
 
@@ -56,6 +60,16 @@ If the source is slow, down, empty or sends something malformed, nothing is stor
 ### Answer from a short forecast
 
 On 19 December 2026 the source reached about three hours ahead, although it advertises at least 96. The page answers from whatever there is and says how far it reaches.
+
+### Fall back on wind and solar
+
+The source's forecast stopped updating twice in the eight days to 19 December 2026, and the second time it ran out. Elexon's forecast of wind and solar power comes from a separate service, so Off-Peak goes by that whenever it reaches further. It covers tomorrow at most, so a healthy 48 hour carbon forecast always wins.
+
+We tested it on 302 evenings from December 2025 to December 2026, choosing a 2 hour daytime slot at 6pm and judging it by the national carbon figures. It kept 86% of the saving that a perfect forecast would have made over starting at 6pm. Subtracting it from forecast demand kept 82%. Octopus Agile prices kept 90%, but did worse than 6pm on 6% of evenings against 3%. The backup cannot say how much carbon a start saves, so the page does not either, and it covers Great Britain as a whole.
+
+### Treat a short forecast as a fault
+
+A forecast that has stopped updating still looks valid until it runs out. The collector stores it but reports a failure once it covers less than 42 of its 48 hours, so the alert comes about 12 hours after the updates stop instead of two days.
 
 ### Keep washing and drying out of the night
 
@@ -80,6 +94,8 @@ The page, its API and the collector run on AWS Lambda, which charges only while 
 ## Credits
 
 Forecasts come from the [Carbon Intensity API](https://carbonintensity.org.uk/) by the National Energy System Operator (NESO), used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). `tests/past-forecast.json` is an extract of the same data.
+
+The backup forecast comes from [Elexon](https://bmrs.elexon.co.uk/). Contains BMRS data © Elexon Limited copyright and database right 2026, used under [its licence](https://www.elexon.co.uk/data/balancing-mechanism-reporting-agent/copyright-licence-bmrs-data/).
 
 The typeface is National Park, under the [SIL Open Font Licence](public/national-park-OFL.txt).
 
