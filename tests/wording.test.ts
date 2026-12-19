@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { HALF_HOUR } from "../src/shared/forecast.ts";
 import { makePlan } from "../src/shared/plan.ts";
-import { answer, comparison, facts, notice } from "../src/shared/wording.ts";
+import { answer, comparison, facts, notice, saving } from "../src/shared/wording.ts";
 import { PAST_NOW, pastForecast } from "./past.ts";
 
 const EM = "the East Midlands";
@@ -13,6 +13,12 @@ test("gives the best time, the finish and the saving", () => {
     headline: "Start at 11:30am tomorrow",
     sentence: "Your 2 hour wash in the East Midlands would finish at 1:30pm, with 51% less carbon than starting now.",
   });
+});
+
+test("sums up the saving for the chart, unless it rounds to nothing", () => {
+  assert.equal(saving(makePlan(pastForecast(9), PAST_NOW, 4, true), 42), "51% less");
+  const forecast = starting("2026-12-19T15:00Z", [1000, 999]);
+  assert.equal(saving(makePlan(forecast, forecast.start, 1, true), 1), "");
 });
 
 test("names the finishing day when it differs from the starting day", () => {
@@ -86,7 +92,7 @@ test("warns about short and old forecasts only", () => {
 test("says when the forecast was collected and how far it reaches", () => {
   const forecast = { ...pastForecast(9), collectedAt: PAST_NOW + 7 * 60_000 };
   assert.equal(
-    facts(makePlan(forecast, PAST_NOW + 48 * HALF_HOUR, 4, true), forecast, EM),
-    "Grams of CO₂ per kWh of electricity in the East Midlands. Forecast collected at 2:37pm yesterday. It reaches 2:30pm tomorrow.",
+    facts(makePlan(forecast, PAST_NOW + 48 * HALF_HOUR, 4, true), forecast),
+    "Forecast collected at 2:37pm yesterday. It reaches 2:30pm tomorrow.",
   );
 });
