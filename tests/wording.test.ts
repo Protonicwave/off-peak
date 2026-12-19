@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { HALF_HOUR } from "../src/shared/forecast.ts";
 import { makePlan } from "../src/shared/plan.ts";
-import { answer, comparison, facts, notice, onlyStart, saving } from "../src/shared/wording.ts";
+import { against, answer, comparison, facts, notice, onlyStart, record, saving } from "../src/shared/wording.ts";
 import { PAST_NOW, pastForecast } from "./past.ts";
 
 const EM = "the East Midlands";
@@ -104,4 +104,35 @@ test("says when the forecast was collected and how far it reaches", () => {
     facts(makePlan(forecast, PAST_NOW + 48 * HALF_HOUR, 4, true), forecast),
     "Forecast collected at 2:37pm yesterday. It reaches 2:30pm tomorrow.",
   );
+});
+
+test("goes by wind and solar in a backup, without claiming a carbon saving", () => {
+  const forecast = { ...starting("2026-12-19T10:00Z", [9000, 9000, 12_000, 11_990]), backup: true as const };
+  const plan = makePlan(forecast, forecast.start, 1, true);
+  const sentence = (daytime: boolean) => answer(plan, EM, "other", daytime).sentence;
+  assert.equal(sentence(true), "Your 30 minute job in the East Midlands would finish at 11:30am. No other daytime start in this forecast has more wind and solar power.");
+  assert.equal(sentence(false), "Your 30 minute job in the East Midlands would finish at 11:30am. No other start in this forecast has more wind and solar power.");
+  assert.equal(saving(plan, 2), "");
+  assert.equal(comparison(plan, 1).result, "less wind and solar power than the best time, finishing at 11am.");
+  assert.equal(comparison(plan, 3).result, "about as much wind and solar power as the best time, finishing at midday.");
+  assert.match(notice(plan, forecast)!, /^This is a rougher guide than usual\. .* whole of Great Britain\.$/);
+});
+
+test("adds up the accuracy record, misses included", () => {
+  const evening = (suggested: number, best: number) => ({ at: 0, backup: false, result: { start: 0, sixPm: 200, suggested, best } });
+  const none = { at: 0, backup: false, result: null };
+  assert.deepEqual(record([]), []);
+  assert.deepEqual(record([none]), ["Off-Peak had no answer on 1 evening."]);
+  assert.deepEqual(record([evening(100, 80)]), [
+    "Over 1 evening, the suggested start had 50% less carbon than starting at 6pm.",
+    "The cleanest start possible had 60% less carbon than starting at 6pm.",
+    "The suggestion was never worse than starting at 6pm.",
+  ]);
+  assert.deepEqual(record([evening(100, 80), none, evening(220, 200), none]), [
+    "Over 2 evenings, the suggested start had 20% less carbon than starting at 6pm.",
+    "The cleanest start possible had 30% less carbon than starting at 6pm.",
+    "The suggestion was worse than starting at 6pm on 1 evening.",
+    "Off-Peak had no answer on 2 evenings.",
+  ]);
+  assert.deepEqual([against(200, 100), against(200, 220), against(200, 200)], ["50% less", "10% more", "about the same"]);
 });

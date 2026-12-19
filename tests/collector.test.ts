@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { collect, collectOnSchedule } from "../src/server/collector.ts";
+import { HALF_HOUR } from "../src/shared/forecast.ts";
 import { fakeSource, national, NOW } from "./fake-source.ts";
 import { testStore } from "./test-store.ts";
 
@@ -61,4 +62,61 @@ test("waits 30 minutes after a success and 5 after a failure", async (t) => {
     return runs;
   };
   assert.deepEqual([await after(29), await after(1), await after(4), await after(1)], [1, 2, 2, 3]);
+});
+
+test("keeps a short forecast but counts it as a failure, in case the source has stopped updating it", async (t) => {
+  const error = t.mock.method(console, "error", () => {});
+  const { fake, source } = await fakeSource(t);
+  const { store } = await testStore(t);
+  fake.healthy(84);
+  assert.equal(await collect(source, store, NOW), true);
+  fake.healthy(83);
+  assert.equal(await collect(source, store, NOW + 1), false);
+  assert.match(String(error.mock.calls[0]!.arguments[1]), /only 83 half hours/);
+  assert.equal((await store.latestForecast("national"))?.collectedAt, NOW + 1);
+});
+
+test("judges each evening once its forecast has run its course, and owns up to evenings with no answer", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const { fake, source } = await fakeSource(t);
+  const { store } = await testStore(t);
+  const DAY = 48 * HALF_HOUR;
+  const sixPm = Date.parse("2026-12-19T18:00Z");
+  const forecast = (at: number, values: number[]) => ({ collectedAt: at - MINUTE, start: at, values });
+  // Ends as the first evening begins, so there is nothing to suggest.
+  await store.saveForecast("national", forecast(sixPm - HALF_HOUR, [200]));
+  await store.saveForecast("national", forecast(sixPm + DAY, [300, 300, 200, 200, 200, 200]));
+  await store.saveForecast("backup", forecast(sixPm + 2 * DAY, [9000, 9000, 9000, 9000, 9500]));
+
+  let actual: (number | null)[] = [];
+  const answerFrom = (at: number) => fake.answer(200, () => ({
+    data: actual.map((value, i) => ({ from: `${new Date(at + i * HALF_HOUR).toISOString().slice(0, 16)}Z`, intensity: { forecast: 1, actual: value } })),
+  }));
+  const none = { at: sixPm, backup: false, result: null };
+  answerFrom(sixPm + DAY);
+  await collect(source, store, sixPm + DAY + 5 * HALF_HOUR);
+  assert.deepEqual(await store.evenings(), [none]);
+
+  actual = [100, 200, 300, 400, 500, null];
+  await collect(source, store, sixPm + DAY + 6 * HALF_HOUR);
+  assert.deepEqual(await store.evenings(), [none]);
+
+  actual = [100, 200, 300, 400, 500, 600];
+  await collect(source, store, sixPm + DAY + 7 * HALF_HOUR);
+  const second = {
+    at: sixPm + DAY,
+    backup: false,
+    result: { start: sixPm + DAY + 2 * HALF_HOUR, suggested: 450, sixPm: 250, best: 250 },
+  };
+  assert.deepEqual(await store.evenings(), [second, none]);
+
+  actual = [400, 300, 200, 100, 0];
+  answerFrom(sixPm + 2 * DAY);
+  await collect(source, store, sixPm + 2 * DAY + 5 * HALF_HOUR);
+  const third = {
+    at: sixPm + 2 * DAY,
+    backup: true,
+    result: { start: sixPm + 2 * DAY + HALF_HOUR, suggested: 150, sixPm: 250, best: 150 },
+  };
+  assert.deepEqual(await store.evenings(), [third, second, none]);
 });

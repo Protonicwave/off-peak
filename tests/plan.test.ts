@@ -74,3 +74,9 @@ test("counts half hours from the one we are in", () => {
   assert.equal(timeOf(plan, 2), at("2026-12-19T10:00Z") + 2 * HALF_HOUR);
   assert.equal(finishOf(plan, 1), 3);
 });
+
+test("looks for the most wind and solar in a backup, and never calls it flat", () => {
+  const start = Date.parse("2026-12-19T10:00Z");
+  const plan = makePlan({ collectedAt: start, start, values: [5, 9, 20, 20, 8], backup: true }, start, 2, true);
+  assert.deepEqual([plan.best, plan.flat, plan.backup], [2, false, true]);
+});
