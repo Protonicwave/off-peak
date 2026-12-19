@@ -1,0 +1,248 @@
+import { expect, test, type Page } from "@playwright/test";
+import type { Forecast } from "../../src/shared/forecast.ts";
+import { PAST_NOW, pastForecast } from "../past.ts";
+
+const HOUR = 60 * 60 * 1000;
+
+/** Opens the page at PAST_NOW with a stand-in for Off-Peak's own API. Null means the request fails. */
+async function open(page: Page, forecast: Forecast | null = pastForecast(9), now = PAST_NOW) {
+  const served = { forecast };
+  await page.clock.install({ time: now });
+  await page.route("/api/forecasts/*", (route) => {
+    if (route.request().url().endsWith("/1")) return route.fulfill({ json: pastForecast(1) });
+    return served.forecast ? route.fulfill({ json: served.forecast }) : route.fulfill({ status: 503, json: {} });
+  });
+  await page.route("/api/postcodes/*", (route) => {
+    const postcode = route.request().url().split("/").at(-1);
+    if (postcode === "IV1") return route.fulfill({ json: { region: 1 } });
+    if (postcode === "LE1") return route.abort();
+    if (postcode === "CF1") return route.fulfill({ status: 503, json: {} });
+    return route.fulfill({ status: 404, json: {} });
+  });
+  await page.goto("/");
+  return served;
+}
+
+const headline = (page: Page) => page.getByRole("heading", { level: 1 });
+const strip = (page: Page) => page.getByRole("slider", { name: "Start time" });
+async function findRegion(page: Page, postcode: string) {
+  await page.getByLabel("First half of your postcode").fill(postcode);
+  await page.getByRole("button", { name: "Find region" }).click();
+}
+
+test("answers straight away for a 2 hour wash in the East Midlands", async ({ page }) => {
+  await open(page);
+  await expect(headline(page)).toHaveText("Start at 11:30am tomorrow");
+  await expect(page.locator("#answer")).toContainText("would finish at 1:30pm, with 51% less carbon than starting now.");
+  await expect(page.getByText("Forecast collected at 2:30pm today. It reaches 2:30pm on Wednesday.")).toBeVisible();
+  await expect(page.locator(".tab.set")).toHaveCount(4);
+  await expect(page.locator(".reading")).toHaveText(["300 g", "146 g"]);
+  await expect(page.locator(".plate").filter({ hasText: "Night" })).toHaveCount(4);
+  await expect(page.getByRole("link", { name: "Carbon Intensity API" })).toBeVisible();
+  await page.getByText("See every half hour as a table").click();
+  await expect(page.getByRole("row")).toHaveCount(97);
+});
+
+test("fits the screen in two rows of 24 hours, or four of 12 on a phone", async ({ page }, { project }) => {
+  await open(page);
+  await expect(headline(page)).toHaveText("Start at 11:30am tomorrow");
+  const tops = await page.locator(".half").evaluateAll((halves) => halves.map((half) => half.getBoundingClientRect().top));
+  expect(new Set(tops).size).toBe(project.name === "phone" ? 4 : 2);
+  const spare = await page.evaluate(() => document.documentElement.clientWidth - document.documentElement.scrollWidth);
+  expect(spare).toBe(0);
+});
+
+test("says what it is doing while the forecast loads", async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.clock.install({ time: PAST_NOW });
+  await page.route("/api/forecasts/*", async (route) => {
+    await held;
+    await route.fulfill({ json: pastForecast(9) });
+  });
+  await page.goto("/");
+  await expect(headline(page)).toHaveText("Checking the forecast");
+  await expect(page.locator(".half")).toHaveCount(4);
+  await expect(page.getByText("No forecast yet")).toHaveCount(0);
+  release();
+  await expect(headline(page)).toHaveText("Start at 11:30am tomorrow");
+});
+
+test("drops a forecast still loading when the region changes", async ({ page }) => {
+  await open(page);
+  await page.route("/api/forecasts/9", () => {});
+  await page.reload();
+  await expect(headline(page)).toHaveText("Checking the forecast");
+  const dropped = page.waitForEvent("requestfailed", (request) => request.url().endsWith("/api/forecasts/9"));
+  await findRegion(page, "IV1");
+  await dropped;
+  await expect(headline(page)).toHaveText("Any time is fine");
+});
+
+test("says so when the forecast is short", async ({ page }) => {
+  await open(page, { ...pastForecast(9), values: [185, 194, 207, 215, 219, 226, 231] });
+  await expect(headline(page)).toHaveText("Start now");
+  await expect(page.getByText("The forecast only reaches 6pm today.")).toBeVisible();
+  await expect(page.getByText("No forecast yet").first()).toBeVisible();
+  await expect(page.locator(".half")).toHaveCount(2);
+});
+
+test("shows how old the last good forecast is", async ({ page }) => {
+  await open(page, pastForecast(9), PAST_NOW + 9 * HOUR);
+  await expect(page.getByText("This forecast is 9 hours old.")).toBeVisible();
+  await expect(headline(page)).toHaveText("Start at 11:30am tomorrow");
+});
+
+test("recovers by itself, and keeps its forecast when a later request fails", async ({ page }) => {
+  const served = await open(page, null);
+  await expect(headline(page)).toHaveText("No forecast at the moment");
+  await expect(strip(page)).toHaveAttribute("aria-disabled", "true");
+  await expect(page.getByRole("button", { name: "Earlier" })).toBeDisabled();
+  await strip(page).press("ArrowRight");
+  await strip(page).click({ force: true });
+  await expect(page.locator(".tab.set")).toHaveCount(0);
+
+  served.forecast = pastForecast(9);
+  await page.clock.runFor(15_000);
+  await expect(headline(page)).toHaveText("Start at 11:30am tomorrow");
+
+  served.forecast = null;
+  const failed = page.waitForResponse((response) => response.status() === 503);
+  await page.clock.runFor(5 * 60_000);
+  await failed;
+  await expect(headline(page)).toHaveText("Start at 11:30am tomorrow");
+});
+
+test("says any time is fine where electricity stays clean", async ({ page }) => {
+  await open(page);
+  await findRegion(page, "IV1");
+  await expect(headline(page)).toHaveText("Any time is fine");
+  await expect(page.locator("#region")).toHaveText("North Scotland");
+  await expect(page.locator(".tab.set")).toHaveCount(0);
+  await page.getByRole("button", { name: "Later" }).click();
+  await expect(page.getByText("Starting at 3pm today: just as clean, finishing at 5pm.")).toBeVisible();
+  await expect(page.locator(".tab.set")).toHaveCount(4);
+});
+
+test("explains a postcode it cannot use and keeps the answer it had", async ({ page }) => {
+  await open(page);
+  const field = page.getByLabel("First half of your postcode");
+  const messages = {
+    BT1: "No forecast for BT1. Off-Peak covers England, Scotland and Wales.",
+    hello: "No forecast for HELLO.",
+    "": "Enter the first half of your postcode, such as NG7.",
+    LE1: "Off-Peak cannot look up that postcode at the moment.",
+    CF1: "Off-Peak cannot look up that postcode at the moment.",
+  };
+  for (const [postcode, message] of Object.entries(messages)) {
+    await findRegion(page, postcode);
+    await expect(page.locator("#region")).toContainText(message);
+    await expect(field).toBeFocused();
+    await expect(field).toHaveAttribute("aria-invalid", "true");
+  }
+  await expect(headline(page)).toHaveText("Start at 11:30am tomorrow");
+  await findRegion(page, "IV1");
+  await expect(page.locator("#region")).toHaveText("North Scotland");
+});
+
+test("ignores the answer to a postcode that has been replaced", async ({ page }) => {
+  await open(page);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("/api/postcodes/SW1A", async (route) => {
+    await held;
+    await route.fulfill({ json: { region: 13 } });
+  });
+  await findRegion(page, "SW1A");
+  await findRegion(page, "IV1");
+  await expect(headline(page)).toHaveText("Any time is fine");
+  const late = page.waitForResponse("/api/postcodes/SW1A");
+  release();
+  await (await late).finished();
+  await expect(page.locator("#region")).toHaveText("North Scotland");
+});
+
+test("allows the night only when asked, with the fire service warning", async ({ page }) => {
+  await open(page);
+  const daytime = page.getByLabel("Daytime only");
+  const warning = page.getByText("Dorset and Wiltshire Fire and Rescue");
+  await expect(daytime).toBeChecked();
+  await expect(warning).toHaveCount(0);
+  await daytime.uncheck();
+  await expect(headline(page)).toHaveText("Start at 2am on Wednesday");
+  await expect(warning).toBeVisible();
+  await page.getByRole("radio", { name: "Car charge" }).check();
+  await expect(daytime).not.toBeChecked();
+  await expect(warning).toHaveCount(0);
+  await page.getByRole("radio", { name: "Dry" }).check();
+  await expect(daytime).toBeChecked();
+  await expect(page.locator("#answer")).toContainText("drying load");
+});
+
+test("changes the length in half hours, from 30 minutes to 12 hours", async ({ page }) => {
+  await open(page);
+  const length = page.locator("output");
+  const shorter = page.getByRole("button", { name: "30 minutes shorter" });
+  const longer = page.getByRole("button", { name: "30 minutes longer" });
+  await expect(length).toHaveText("2 hours");
+  await longer.click();
+  await expect(length).toHaveText("2½ hours");
+  for (let i = 0; i < 4; i += 1) await shorter.click();
+  await expect(length).toHaveText("30 minutes");
+  await expect(shorter).toBeDisabled();
+  for (let i = 0; i < 23; i += 1) await longer.click();
+  await expect(length).toHaveText("12 hours");
+  await expect(longer).toBeDisabled();
+});
+
+test("lets people compare times with buttons and keys", async ({ page }) => {
+  await open(page);
+  const back = page.getByRole("button", { name: "Back to best time" });
+  await expect(back).toBeDisabled();
+  await page.getByRole("button", { name: "Earlier" }).click();
+  await expect(page.locator(".try")).toContainText("Starting at 11am tomorrow: ");
+  await expect(page.locator(".bar.best")).toHaveCount(4);
+  await page.getByRole("button", { name: "Later" }).click();
+  await expect(back).toBeDisabled();
+
+  await strip(page).press("Home");
+  await expect(page.locator(".try")).toContainText("Starting now: ");
+  await expect(page.getByRole("button", { name: "Earlier" })).toBeDisabled();
+  await strip(page).press("End");
+  await expect(page.getByRole("button", { name: "Later" })).toBeDisabled();
+  await strip(page).press("a");
+  await strip(page).press("ArrowLeft");
+  await expect(strip(page)).toHaveAttribute("aria-valuetext", /^midday on Wednesday, \d+ grams/);
+  await back.click();
+  await expect(strip(page)).toBeFocused();
+  await expect(strip(page)).toHaveAttribute("aria-valuetext", "11:30am tomorrow, 146 grams of CO2 per kilowatt hour");
+});
+
+test("lets people drag the blue tabs, or press where the job should start", async ({ page }) => {
+  await open(page);
+  await expect(headline(page)).toHaveText("Start at 11:30am tomorrow");
+  const middle = async (slot: number) => {
+    const box = (await page.locator(".tab").nth(slot).boundingBox())!;
+    return [box.x + box.width / 2, box.y + box.height / 2] as const;
+  };
+  await strip(page).scrollIntoViewIfNeeded();
+  await page.mouse.move(...await middle(43));
+  await page.mouse.down();
+  await page.mouse.move(...await middle(39));
+  await expect(page.locator(".try")).toContainText("Starting at 9:30am tomorrow: ");
+  await page.mouse.move(2, 2);
+  await page.mouse.up();
+  await page.mouse.move(...await middle(45));
+  await expect(page.locator(".try")).toContainText("Starting at 9:30am tomorrow: ");
+
+  await page.mouse.click(...await middle(4));
+  await expect(page.locator(".try")).toContainText("Starting at 4:30pm today: ");
+  await strip(page).dispatchEvent("pointercancel");
+});
+
+test("puts the time being tried back to the best one when the question changes", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Earlier" }).click();
+  await page.getByRole("button", { name: "30 minutes longer" }).click();
+  await expect(page.getByRole("button", { name: "Back to best time" })).toBeDisabled();
+});
