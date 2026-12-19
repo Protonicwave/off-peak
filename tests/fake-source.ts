@@ -36,5 +36,6 @@ export async function fakeSource(t: TestContext) {
     server.closeAllConnections();
     server.close();
   });
-  return { fake, source: createSource(`http://127.0.0.1:${(server.address() as AddressInfo).port}`) };
+  const address = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  return { fake, address, source: createSource(address) };
 }
