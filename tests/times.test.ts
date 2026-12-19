@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { clock, dayName, duration, shortDay } from "../src/shared/times.ts";
+import { clock, dayName, dayLabel, duration } from "../src/shared/times.ts";
 
 const at = (text: string) => Date.parse(text);
 
@@ -37,7 +37,7 @@ test("names days by the UK calendar", () => {
     "2026-12-01T09:00Z": "on 1 December",
   };
   for (const [time, words] of Object.entries(cases)) assert.equal(dayName(at(time), now), words);
-  assert.equal(shortDay(now), "Sat");
+  assert.deepEqual([now, at("2026-12-20T00:00Z"), at("2026-12-21T09:00Z")].map((time) => dayLabel(time, now)), ["Today", "Tomorrow", "Monday"]);
 });
 
 test("names days correctly across days of 25 and 23 hours", () => {
