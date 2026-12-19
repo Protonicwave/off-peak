@@ -4,11 +4,10 @@ import { makePlan } from "../shared/plan.ts";
 import { REGIONS } from "../shared/regions.ts";
 import { answer, facts, JOBS, notice, type Job } from "../shared/wording.ts";
 import { Figures } from "./Figures.tsx";
+import { Horizon } from "./Horizon.tsx";
 import { Notes } from "./Notes.tsx";
 import { rememberedPlace, rememberPlace, type Place } from "./place.ts";
-import { PostcodeField } from "./PostcodeField.tsx";
 import { Question } from "./Question.tsx";
-import { Strip } from "./Strip.tsx";
 import { useForecast } from "./useForecast.ts";
 
 export function App() {
@@ -43,49 +42,42 @@ export function App() {
         <nav aria-label="Main"><a href="#accuracy">Accuracy</a><a href="#about">About</a></nav>
       </header>
       <main>
+        <Question
+          postcode={postcode}
+          regionName={place}
+          job={job}
+          slots={slots}
+          daytime={daytime}
+          onPlace={asking((found: Place) => {
+            setPlace(found);
+            rememberPlace(found);
+          })}
+          onJob={asking((next: Job) => {
+            setJob(next);
+            setDaytime(JOBS[next].daytime);
+          })}
+          onSlots={asking(setSlots)}
+          onDaytime={asking(setDaytime)}
+        />
         <section className="wrap answer" id="answer" aria-live="polite" aria-busy={!latest}>
           <h1>{headline}</h1>
           <p>{sentence.replace(/(\d½?) (hour|minute)/g, "$1\u00a0$2")}</p>
           {warning && <p className="notice">{warning}</p>}
         </section>
-        <div className="wrap question">
-          <PostcodeField
-            postcode={postcode}
-            regionName={place}
-            onFound={asking((found: Place) => {
-              setPlace(found);
-              rememberPlace(found);
-            })}
-          />
-          <Question
-            job={job}
-            slots={slots}
-            daytime={daytime}
-            onJob={asking((next: Job) => {
-              setJob(next);
-              setDaytime(JOBS[next].daytime);
-            })}
-            onSlots={asking(setSlots)}
-            onDaytime={asking(setDaytime)}
-          />
-        </div>
-        <section className="wrap" aria-label="Carbon forecast">
-          <Strip
-            plan={plan}
-            place={place}
-            job={job}
-            daytime={daytime}
-            loading={!latest}
-            tried={triedSlot !== null && plan.allowed.includes(triedSlot) ? triedSlot : null}
-            onTry={setTried}
-          />
-          {forecast && plan.values.length > 0 && (
-            <>
-              <p className="facts">{facts(plan, forecast)}</p>
-              <Figures plan={plan} />
-            </>
-          )}
-        </section>
+        <Horizon
+          plan={plan}
+          place={place}
+          job={job}
+          daytime={daytime}
+          tried={triedSlot !== null && plan.allowed.includes(triedSlot) ? triedSlot : null}
+          onTry={setTried}
+        />
+        {forecast && plan.values.length > 0 && (
+          <div className="wrap">
+            <p className="facts">{facts(plan, forecast)}{daytime && " The pale hours are night, 11pm to 7am."}</p>
+            <Figures plan={plan} />
+          </div>
+        )}
         <Notes />
       </main>
     </>

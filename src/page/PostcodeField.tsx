@@ -5,50 +5,51 @@ import type { Place } from "./place.ts";
 interface Props {
   /** The postcode the page is answering for, which may not be the one in the box. */
   postcode: string;
-  regionName: string;
+  invalid: boolean;
   onFound: (place: Place) => void;
+  /** What to tell the visitor about a postcode that cannot be used, or null once one can. */
+  onProblem: (problem: string | null) => void;
 }
 
-export function PostcodeField({ postcode, regionName, onFound }: Props) {
+export function PostcodeField({ postcode, invalid, onFound, onProblem }: Props) {
   const field = useRef<HTMLInputElement>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [entry, setEntry] = useState(postcode);
   const searches = useRef(0);
-  const where = `${postcode}: ${regionName.replace("the ", "")}`;
 
   async function find(event: FormEvent) {
     event.preventDefault();
-    const entry = field.current!.value.trim();
     const search = ++searches.current;
-    const found = await lookUp(entry);
+    const found = await lookUp(entry.trim());
     if (search !== searches.current) return;
     if (typeof found === "string") {
-      setProblem(found);
+      onProblem(found);
       field.current!.focus();
     } else {
-      setProblem(null);
+      onProblem(null);
+      setEntry((typed) => (typed === entry ? found.postcode : typed));
       onFound(found);
     }
   }
 
   return (
-    <form onSubmit={find} noValidate>
-      <label className="legend" htmlFor="postcode">First half of your postcode</label>
-      <div className="row">
-        <input
-          ref={field}
-          className="field"
-          id="postcode"
-          defaultValue={postcode}
-          autoComplete="postal-code"
-          autoCapitalize="characters"
-          spellCheck={false}
-          maxLength={8}
-          aria-describedby="region"
-          aria-invalid={problem !== null}
-        />
-        <button className="key" type="submit">Find region</button>
-      </div>
-      <p className={problem ? "hint error" : "hint"} id="region" role="status">{problem ? `${problem} Still showing` : "Showing"} {where}</p>
+    <form className="postcode" onSubmit={find} noValidate>
+      <input
+        ref={field}
+        className="blank"
+        aria-label="First half of your postcode"
+        value={entry}
+        onChange={(event) => {
+          setEntry(event.target.value);
+          if (event.target.value === postcode) onProblem(null);
+        }}
+        autoComplete="postal-code"
+        autoCapitalize="characters"
+        spellCheck={false}
+        maxLength={8}
+        aria-describedby="region"
+        aria-invalid={invalid}
+      />
+      {entry !== postcode && <button className="key" type="submit">Find region</button>}
     </form>
   );
 }

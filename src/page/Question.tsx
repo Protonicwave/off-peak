@@ -1,50 +1,64 @@
-import { duration } from "../shared/times.ts";
-import { JOBS, type Job } from "../shared/wording.ts";
+import { useState, type ReactNode } from "react";
+import { article, JOBS, jobLength, type Job } from "../shared/wording.ts";
+import type { Place } from "./place.ts";
+import { PostcodeField } from "./PostcodeField.tsx";
 
-const SHORTEST = 1;
 const LONGEST = 24;
 
 interface Props {
+  /** The postcode the page is answering for, which may not be the one in the box. */
+  postcode: string;
+  regionName: string;
   job: Job;
   slots: number;
   daytime: boolean;
+  onPlace: (place: Place) => void;
   onJob: (job: Job) => void;
   onSlots: (slots: number) => void;
   onDaytime: (daytime: boolean) => void;
 }
 
-export function Question({ job, slots, daytime, onJob, onSlots, onDaytime }: Props) {
+/** The question as a sentence, with the parts people can change inside it. */
+export function Question({ postcode, regionName, job, slots, daytime, onPlace, onJob, onSlots, onDaytime }: Props) {
+  const [problem, setProblem] = useState<string | null>(null);
+  const where = `${postcode}: ${regionName.replace("the ", "")}`;
+
   return (
-    <>
-      <fieldset>
-        <legend className="legend">What are you running?</legend>
-        <div className="jobs">
-          {(Object.keys(JOBS) as Job[]).map((name) => (
-            <label key={name}>
-              <input type="radio" name="job" checked={name === job} onChange={() => onJob(name)} />
-              <span>{JOBS[name].button}</span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      <div className="length" role="group" aria-labelledby="length-label">
-        <span className="legend" id="length-label">For how long?</span>
-        <div className="row">
-          <button className="key step" type="button" aria-label="30 minutes shorter" disabled={slots === SHORTEST} onClick={() => onSlots(slots - 1)}>−</button>
-          <output aria-live="polite">{duration(slots)}</output>
-          <button className="key step" type="button" aria-label="30 minutes longer" disabled={slots === LONGEST} onClick={() => onSlots(slots + 1)}>+</button>
-        </div>
+    <div className="wrap question">
+      <div className="ask">
+        When should I run {article(slots)}{" "}
+        <Choice label="How long it takes" value={String(slots)} onChange={(value) => onSlots(Number(value))}>
+          {Array.from({ length: LONGEST }, (_, i) => <option key={i} value={i + 1}>{jobLength(i + 1)}</option>)}
+        </Choice>{" "}
+        <Choice label="What you are running" value={job} onChange={(value) => onJob(value as Job)}>
+          {Object.entries(JOBS).map(([name, { noun }]) => <option key={name} value={name}>{noun}</option>)}
+        </Choice>{" "}
+        in{" "}
+        <span className="nowrap">
+          <PostcodeField postcode={postcode} invalid={problem !== null} onFound={onPlace} onProblem={setProblem} />,
+        </span>{" "}
+        <span className="nowrap">
+          <Choice label="When it could run" value={daytime ? "day" : "any"} onChange={(value) => onDaytime(value === "day")}>
+            <option value="day">in the daytime</option>
+            <option value="any">day or night</option>
+          </Choice>?
+        </span>
       </div>
-      <div role="group" aria-labelledby="when-label">
-        <span className="legend" id="when-label">When could it run?</span>
-        <label className="check">
-          <input type="checkbox" checked={daytime} onChange={(event) => onDaytime(event.target.checked)} />
-          <span>Daytime only, <span className="nowrap">7am to 11pm</span></span>
-        </label>
-        {JOBS[job].daytime && !daytime && (
-          <p className="hint">Dorset and Wiltshire Fire and Rescue says <a href="https://www.dwfire.org.uk/safety/safety-at-home/causes-of-fires/tumble-dryers-washing-machines">never to use washing machines or tumble dryers overnight</a>.</p>
-        )}
-      </div>
-    </>
+      <p className={problem ? "hint error" : "hint"} id="region" role="status">{problem ? `${problem} Still showing` : "Showing"} {where}</p>
+      {JOBS[job].daytime && !daytime && (
+        <p className="hint">Dorset and Wiltshire Fire and Rescue says <a href="https://www.dwfire.org.uk/safety/safety-at-home/causes-of-fires/tumble-dryers-washing-machines">never to use washing machines or tumble dryers overnight</a>.</p>
+      )}
+    </div>
   );
+}
+
+interface ChoiceProps {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  children: ReactNode;
+}
+
+function Choice({ label, value, onChange, children }: ChoiceProps) {
+  return <select className="blank" aria-label={label} value={value} onChange={(event) => onChange(event.target.value)}>{children}</select>;
 }

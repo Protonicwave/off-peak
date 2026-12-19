@@ -75,9 +75,13 @@ A forecast that has stopped updating still looks valid until it runs out. The co
 
 Dorset and Wiltshire Fire and Rescue says [never to use washing machines or tumble dryers overnight](https://www.dwfire.org.uk/safety/safety-at-home/causes-of-fires/tumble-dryers-washing-machines), so these jobs stay between 7am and 11pm unless the visitor allows the night. This costs little. We took 255 evenings of [East Midlands figures](https://www.neso.energy/data-portal/regional-carbon-intensity-forecast) from December 2025 to December 2026 and looked for the cleanest two hours in the 48 hours after 6pm. On 46% of evenings they fell at least partly in the night, but staying in the daytime kept 89% of the average saving over starting at 6pm. The file has no figures from 24 July to 7 November 2026, so early autumn is missing.
 
-### Say the answer in words, then show it on a straight strip
+### Say the answer in words, then show it as one hill
 
-The sentence at the top is enough on its own. The strip below it is a plug-in timer unrolled, with one sliding tab for each half hour. It is straight because, when [92 people read daily patterns from round and straight charts](https://doi.org/10.1109/TVCG.2019.2934784), a straight 24-hour bar chart was the most accurate and the one they preferred.
+The question is a sentence whose blue words can be changed, and the headline answers it. That is enough on its own. The hill below shows why: higher is always cleaner, whether Off-Peak is going by carbon or by wind and solar. Earlier versions drew carbon as bars, where shorter was better until the backup took over and taller was.
+
+The hill is a straight line of time because, when [92 people read daily patterns from round and straight charts](https://doi.org/10.1109/TVCG.2019.2934784), a straight 24-hour bar chart was the most accurate and the one they preferred. A phone shows 24 hours of it at a time, because a 2 hour job would otherwise be about 16 pixels wide and hard to drag.
+
+A button for each day gives that day's best start. It moves the hill on a phone too, so there is no separate control for that.
 
 ### Work out the answer in the browser
 
