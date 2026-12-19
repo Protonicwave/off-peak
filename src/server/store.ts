@@ -1,16 +1,17 @@
 import { CreateTableCommand, ResourceInUseException, waitUntilTableExists, type DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand } from "@aws-sdk/lib-dynamodb";
 import type { Evening } from "../shared/evening.ts";
-import { HALF_HOUR, type Forecast } from "../shared/forecast.ts";
+import { HALF_HOUR, type Forecast, type Outcome } from "../shared/forecast.ts";
 
 /** A region's number, "national" for the whole of Great Britain, or "backup" for its wind and solar. */
 type Area = number | "national" | "backup";
 
 /**
- * One table holds three kinds of item:
+ * One table holds four kinds of item:
  *   pk "forecast#9",   sk 1766156400000 (when it was collected)
  *   pk "evening",      sk 1766167200000 (6pm that day)
  *   pk "postcode#NG7", sk 0
+ *   pk "outcomes",     sk 0
  */
 export function createStore(client: DynamoDBClient, table: string) {
   const documents = DynamoDBDocumentClient.from(client);
@@ -25,7 +26,7 @@ export function createStore(client: DynamoDBClient, table: string) {
       Limit: 1,
     }));
     if (!item) return null;
-    return { collectedAt: item.sk, start: item.start, values: item.values, ...(area === "backup" && { backup: true }) };
+    return { collectedAt: item.sk, start: item.start, values: item.values, ...(item.mix && { mix: item.mix }), ...(area === "backup" && { backup: true }) };
   }
 
   return {
@@ -54,10 +55,10 @@ export function createStore(client: DynamoDBClient, table: string) {
       await waitUntilTableExists({ client, maxWaitTime: 30 }, { TableName: table });
     },
 
-    async saveForecast(area: Area, { collectedAt, start, values }: Forecast): Promise<void> {
+    async saveForecast(area: Area, { collectedAt, start, values, mix }: Forecast): Promise<void> {
       await documents.send(new PutCommand({
         TableName: table,
-        Item: { pk: `forecast#${area}`, sk: collectedAt, start, values },
+        Item: { pk: `forecast#${area}`, sk: collectedAt, start, values, ...(mix && { mix }) },
       }));
     },
 
@@ -74,6 +75,16 @@ export function createStore(client: DynamoDBClient, table: string) {
         ScanIndexForward: false,
       }));
       return Items.map(({ sk, backup, result }) => ({ at: sk, backup, result }));
+    },
+
+    /** Replaces the last day's outcomes. */
+    async saveOutcomes(outcomes: Outcome[]): Promise<void> {
+      await documents.send(new PutCommand({ TableName: table, Item: { pk: "outcomes", sk: 0, outcomes } }));
+    },
+
+    async outcomes(): Promise<Outcome[]> {
+      const { Item } = await documents.send(new GetCommand({ TableName: table, Key: { pk: "outcomes", sk: 0 } }));
+      return Item?.outcomes ?? [];
     },
 
     async saveRegionOf(outward: string, region: number): Promise<void> {

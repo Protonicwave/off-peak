@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { HALF_HOUR, type Forecast } from "../shared/forecast.ts";
+import { FUELS, HALF_HOUR, type Forecast, type Mix, type Outcome } from "../shared/forecast.ts";
 import { REGIONS } from "../shared/regions.ts";
 
 const TIMEOUT = 10_000;
@@ -12,16 +12,19 @@ const intensity = z.object({ forecast: z.number().nonnegative() });
 const nationalAnswer = z.object({
   data: z.array(z.object({ from: time, intensity })).default([]),
 });
-const actualAnswer = z.object({
-  data: z.array(z.object({ from: time, intensity: z.object({ actual: z.number().nonnegative().nullable() }) })),
+const grams = z.number().nonnegative().nullable();
+const pastAnswer = z.object({
+  data: z.array(z.object({ from: time, intensity: z.object({ forecast: grams, actual: grams }) })),
 });
 const windAndSolarAnswer = z.object({
   data: z.array(z.object({ startTime: time, psrType: z.enum(["Solar", "Wind Onshore", "Wind Offshore"]), quantity: z.number().nonnegative() })),
 });
+/** An unusable mix is dropped, because the forecast is still good without it. */
+const generationmix = z.array(z.object({ fuel: z.string(), perc: z.number().nonnegative() })).catch([]);
 const regionalAnswer = z.object({
   data: z.array(z.object({
     from: time,
-    regions: z.array(z.object({ regionid: z.number(), intensity })),
+    regions: z.array(z.object({ regionid: z.number(), intensity, generationmix })),
   })).default([]),
 });
 const postcodeAnswer = z.object({
@@ -38,6 +41,12 @@ export function createSource(carbonAddress: string, elexonAddress: string) {
     return response.json();
   }
 
+  /** What was forecast and what happened nationally in each half hour. Either is null if it is not known. */
+  async function past(from: number, to: number) {
+    const { data } = pastAnswer.parse(await askForecast(`/intensity/${stamp(from)}/${stamp(to)}`));
+    return data.filter(({ from: time }) => time >= from && time < to).map(({ from: at, intensity }) => ({ at, ...intensity }));
+  }
+
   return {
     async national(now: number): Promise<Forecast> {
       const { data } = nationalAnswer.parse(await askForecast(`/intensity/${stamp(now)}/fw48h`));
@@ -50,9 +59,10 @@ export function createSource(carbonAddress: string, elexonAddress: string) {
         const points = data.map(({ from, regions }) => {
           const region = regions.find(({ regionid }) => regionid === id);
           if (!region) throw new Error(`The forecast leaves out region ${id}`);
-          return { from, value: region.intensity.forecast };
+          return { from, value: region.intensity.forecast, generationmix: region.generationmix };
         });
-        return [id, assemble(now, points)];
+        const mix = mixOf(points);
+        return [id, { ...assemble(now, points), ...(mix && { mix }) }];
       }));
     },
 
@@ -71,9 +81,15 @@ export function createSource(carbonAddress: string, elexonAddress: string) {
 
     /** What carbon intensity turned out to be nationally in each half hour, or null if it is not all known yet. */
     async actual(from: number, to: number): Promise<number[] | null> {
-      const { data } = actualAnswer.parse(await askForecast(`/intensity/${stamp(from)}/${stamp(to)}`));
-      const known = data.flatMap(({ from: time, intensity: { actual } }) => (time >= from && time < to && actual !== null ? actual : []));
+      const known = (await past(from, to)).flatMap(({ actual }) => actual ?? []);
       return known.length === (to - from) / HALF_HOUR ? known : null;
+    },
+
+    /** The half hours of the last day whose result is known. */
+    async outcomes(now: number): Promise<Outcome[]> {
+      const start = Math.floor(now / HALF_HOUR) * HALF_HOUR;
+      return (await past(start - DAY, start)).flatMap(({ at, forecast, actual }) =>
+        (forecast !== null && actual !== null ? { at, forecast, actual } : []));
     },
 
     /** The region a postcode is in, or null if the source does not cover it. */
@@ -93,6 +109,11 @@ const day = (now: number) => new Date(now).toISOString().slice(0, 10);
 
 /** The API wants times without seconds, such as 2026-12-19T15:00Z. */
 const stamp = (now: number) => `${new Date(now).toISOString().slice(0, 16)}Z`;
+
+function mixOf(points: { generationmix: { fuel: string; perc: number }[] }[]): Mix | null {
+  const shares = FUELS.map((fuel) => [fuel, points.flatMap(({ generationmix }) => generationmix.find((part) => part.fuel === fuel)?.perc ?? [])] as const);
+  return shares.every(([, share]) => share.length === points.length) ? Object.fromEntries(shares) as Mix : null;
+}
 
 function assemble(now: number, points: { from: number; value: number }[]): Forecast {
   const start = points[0]?.from;

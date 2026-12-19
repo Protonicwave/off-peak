@@ -15,6 +15,8 @@ export function createApi(source: Source, store: Store) {
 
   api.get("/api/evenings", async (c) => c.json(await store.evenings()));
 
+  api.get("/api/outcomes", async (c) => c.json(await store.outcomes()));
+
   api.get("/api/postcodes/:postcode", async (c) => {
     const outward = outwardCode(c.req.param("postcode"));
     if (!outward) return c.json({ error: "That is not a postcode" }, 404);
