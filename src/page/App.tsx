@@ -72,6 +72,7 @@ export function App() {
         <section className="wrap" aria-label="Carbon forecast">
           <Strip
             plan={plan}
+            place={place}
             daytime={daytime}
             loading={!latest}
             tried={triedSlot !== null && plan.allowed.includes(triedSlot) ? triedSlot : null}
@@ -79,7 +80,7 @@ export function App() {
           />
           {forecast && plan.values.length > 0 && (
             <>
-              <p className="facts">{facts(plan, forecast, place)}</p>
+              <p className="facts">{facts(plan, forecast)}</p>
               <Figures plan={plan} />
             </>
           )}

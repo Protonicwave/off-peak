@@ -151,7 +151,6 @@ button { cursor: pointer; touch-action: manipulation; }
   padding: var(--s5) clamp(12px, 2.6vw, 36px) var(--s5);
 }
 .measure { font-size: 1.125rem; line-height: 1.3; margin-bottom: var(--s3); }
-.measure span { display: inline-block; font-size: var(--step--1); font-weight: 400; color: var(--ink-quiet); }
 .turns {
   display: grid; cursor: pointer; touch-action: pan-y;
   border-radius: var(--r-control); user-select: none; -webkit-user-select: none;

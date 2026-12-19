@@ -1,7 +1,7 @@
 import { useRef, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
-import { isNight, mean, timeOf, type Plan } from "../shared/plan.ts";
+import { isNight, timeOf, type Plan } from "../shared/plan.ts";
 import { clock, dayLabel, dayName, ukHour } from "../shared/times.ts";
-import { comparison } from "../shared/wording.ts";
+import { comparison, saving } from "../shared/wording.ts";
 
 const CELLS = 24;
 const HALVES = [0, 1, 2, 3];
@@ -12,6 +12,7 @@ const LABEL_WIDTH = 7;
 
 interface Props {
   plan: Plan;
+  place: string;
   daytime: boolean;
   loading: boolean;
   /** The half hour being tried, or null for the best one. */
@@ -24,7 +25,7 @@ interface Reading {
   best: boolean;
 }
 
-export function Strip({ plan, daytime, loading, tried, onTry }: Props) {
+export function Strip({ plan, place, daytime, loading, tried, onTry }: Props) {
   const { values, slots, allowed, best, flat } = plan;
   const turns = useRef<HTMLDivElement>(null);
   /** Which of the chosen tabs is being dragged, counted from the first. */
@@ -81,21 +82,21 @@ export function Strip({ plan, daytime, loading, tried, onTry }: Props) {
     turns.current!.setPointerCapture(event.pointerId);
   }
 
+  const compared = tried === null ? null : comparison(plan, tried);
   const slider = current === null
     ? { "aria-valuenow": 0, "aria-valuetext": "No time to choose" }
     : {
       "aria-valuemin": allowed[0],
       "aria-valuemax": allowed.at(-1),
       "aria-valuenow": current,
-      "aria-valuetext": `${clock(timeOf(plan, current))} ${dayName(timeOf(plan, current), plan.now)}, ${Math.round(mean(plan, current))} grams of CO2 per kilowatt hour`,
+      "aria-valuetext": compared ? `${compared.when}: ${compared.result}` : bestText(plan, current),
     };
 
   const visible = HALVES.filter((n) => n < 2 || loading || values.length > 2 * CELLS);
-  const compared = tried === null ? null : comparison(plan, tried);
 
   return (
     <div className="casing">
-      <h2 className="measure">Carbon from electricity: shorter bars are cleaner <span>g of CO₂ per kWh</span></h2>
+      <h2 className="measure">Carbon from electricity in {place}: shorter bars are cleaner</h2>
       <div
         ref={turns}
         className={flat ? "turns flat" : "turns"}
@@ -146,7 +147,7 @@ export function Strip({ plan, daytime, loading, tried, onTry }: Props) {
   );
 }
 
-interface HalfProps extends Omit<Props, "onTry"> {
+interface HalfProps extends Omit<Props, "place" | "onTry"> {
   /** Which 12 hours this is, counted from now. */
   n: number;
   chosen: number | null;
@@ -179,7 +180,7 @@ function Half({ n, plan, daytime, loading, chosen, tried }: HalfProps) {
         ))}
         {readings(plan, tried).filter(({ slot }) => Math.floor(slot / CELLS) === n).map(({ slot, best }) => (
           <span key={slot} className={best ? "reading is-best" : "reading"} style={readingPlace(values, slot, ceiling)}>
-            {slot > 0 && <span className="when">{clock(timeOf(plan, slot))}</span>} {Math.round(mean(plan, slot))} g{slot === 0 && " now"}
+            <span className="when">{slot === 0 ? "Now" : clock(timeOf(plan, slot))}</span>{best && slot > 0 && ` ${saving(plan, slot)}`}
           </span>
         ))}
       </div>
@@ -231,6 +232,9 @@ function Half({ n, plan, daytime, loading, chosen, tried }: HalfProps) {
   );
 }
 
+const bestText = (plan: Plan, best: number) =>
+  plan.flat ? "Any time" : `${clock(timeOf(plan, best))} ${dayName(timeOf(plan, best), plan.now)}, the best time`;
+
 const within = (i: number, start: number | null, slots: number) => start !== null && i >= start && i < start + slots;
 
 /** Where to name the day: at midnight, and at the start unless midnight comes too soon after it. */
@@ -242,7 +246,7 @@ function dayStarts(plan: Plan, cells: number[]): { c: number; midnight: boolean 
   return starts;
 }
 
-/** The starts whose carbon is written above the bars: the one being tried, then the best and now where there is room. */
+/** The starts named above the bars: the one being tried, then the best and now where there is room. */
 function readings({ best, flat }: Plan, tried: number | null): Reading[] {
   const clear = (a: number) => tried === null || apart(a, tried);
   const shown: Reading[] = [];
