@@ -36,7 +36,7 @@ test("answers straight away for a 2 hour wash in the East Midlands", async ({ pa
   await expect(page.locator("#answer")).toContainText("would finish at 1:30pm, with 51% less carbon than starting now.");
   await expect(page.getByText("Forecast collected at 2:30pm today. It reaches 2:30pm on Wednesday.")).toBeVisible();
   await expect(page.locator(".tab.set")).toHaveCount(4);
-  await expect(page.locator(".reading")).toHaveText(["300 g", "146 g"]);
+  await expect(page.locator(".reading")).toHaveText(["300 g now", "11:30am 146 g"]);
   await expect(page.locator(".plate").filter({ hasText: "Night" })).toHaveCount(4);
   await expect(page.getByRole("link", { name: "Carbon Intensity API" })).toBeVisible();
   await page.getByText("See every half hour as a table").click();
