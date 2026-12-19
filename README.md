@@ -41,7 +41,7 @@ pnpm cdk bootstrap
 pnpm run deploy
 ```
 
-The first command sets who is emailed if a month's bill passes one US cent. `bootstrap` is needed once per account. `deploy` prints the address of the page.
+The first command sets who is emailed if a month's bill passes one US cent, or if no forecast has been collected for six hours. AWS sends that address a link, and the second alert stays silent until it is clicked. `bootstrap` is needed once per account. `deploy` prints the address of the page.
 
 ## Main decisions
 

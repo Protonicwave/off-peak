@@ -36,3 +36,25 @@ test("collects every 30 minutes and lets anyone open the page", () => {
   template.hasResourceProperties("AWS::Lambda::Permission", { Action: "lambda:InvokeFunctionUrl", Principal: "*" });
   template.hasResourceProperties("AWS::Lambda::Permission", { Action: "lambda:InvokeFunction", Principal: "*", InvokedViaFunctionUrl: true });
 });
+
+test("emails when no collection has succeeded for six hours", () => {
+  const [collector] = Object.entries(template.findResources("AWS::Lambda::Function"))
+    .find(([, { Properties }]) => Properties.Handler === "lambda.collector")!;
+  const [budget] = Object.keys(template.findResources("AWS::Budgets::Budget"));
+  const [topic] = Object.entries(template.findResources("AWS::SNS::Topic"));
+  assert.deepEqual(topic![1].DependsOn, [budget]);
+  template.hasResourceProperties("AWS::SNS::Subscription", {
+    Protocol: "email", Endpoint: "someone@example.com", TopicArn: { Ref: topic![0] },
+  });
+  template.hasResourceProperties("AWS::CloudWatch::Alarm", {
+    MetricName: "Errors",
+    Dimensions: [{ Name: "FunctionName", Value: { Ref: collector } }],
+    Statistic: "Minimum",
+    Period: 3600,
+    EvaluationPeriods: 6,
+    Threshold: 1,
+    ComparisonOperator: "GreaterThanOrEqualToThreshold",
+    TreatMissingData: "breaching",
+    AlarmActions: [{ Ref: topic![0] }],
+  });
+});

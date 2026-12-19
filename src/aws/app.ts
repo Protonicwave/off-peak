@@ -3,6 +3,6 @@ import { App } from "aws-cdk-lib";
 import { OffPeakStack } from "./stack.ts";
 
 const alertEmail = process.env.ALERT_EMAIL;
-if (!alertEmail) throw new Error("Set ALERT_EMAIL to the address that should hear about any spending");
+if (!alertEmail) throw new Error("Set ALERT_EMAIL to the address that should get the alerts");
 
 new OffPeakStack(new App(), "OffPeak", { code: "build", alertEmail });
