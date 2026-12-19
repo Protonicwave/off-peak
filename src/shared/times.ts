@@ -39,9 +39,11 @@ export function dayName(time: number, now: number): string {
 
 /** The same day as a label of its own: Today, Tomorrow, Wednesday. */
 export function dayLabel(time: number, now: number): string {
-  const name = dayName(time, now).replace("on ", "");
-  return name.charAt(0).toUpperCase() + name.slice(1);
+  return capital(dayName(time, now).replace("on ", ""));
 }
+
+/** The same words as the start of a sentence. */
+export const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** UK calendar days are counted, because a day has 23 or 25 hours when the clocks change. */
 export const dayNumber = (time: number) => Date.parse(isoDate.format(time)) / DAY;

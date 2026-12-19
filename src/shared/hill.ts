@@ -44,10 +44,10 @@ export function topOver(tops: number[], s: number, slots: number): number {
   return Math.max(...tops.slice(s, s + slots), edge(s), edge(s + slots));
 }
 
-/** The highest the hill gets behind the label of a job started in half hour s, which is centred on the job. */
-export function topBehind(tops: number[], s: number, slots: number): number {
+/** The highest the hill gets behind the label of a job started in half hour s, which is centred on the job and reaches this far each way. */
+export function topBehind(tops: number[], s: number, slots: number, label = LABEL_WIDTH * 0.75): number {
   const middle = s + Math.floor(slots / 2);
-  const reach = Math.max(LABEL_WIDTH * 0.75, slots / 2);
+  const reach = Math.max(label, slots / 2);
   return Math.max(...tops.slice(Math.max(0, Math.floor(middle - reach)), Math.ceil(middle + reach)));
 }
 

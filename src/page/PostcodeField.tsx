@@ -5,13 +5,15 @@ import type { Place } from "./place.ts";
 interface Props {
   /** The postcode the page is answering for, which may not be the one in the box. */
   postcode: string;
+  /** The region that postcode is in. */
+  region: string;
   invalid: boolean;
   onFound: (place: Place) => void;
   /** What to tell the visitor about a postcode that cannot be used, or null once one can. */
   onProblem: (problem: string | null) => void;
 }
 
-export function PostcodeField({ postcode, invalid, onFound, onProblem }: Props) {
+export function PostcodeField({ postcode, region, invalid, onFound, onProblem }: Props) {
   const field = useRef<HTMLInputElement>(null);
   const [entry, setEntry] = useState(postcode);
   const searches = useRef(0);
@@ -31,25 +33,29 @@ export function PostcodeField({ postcode, invalid, onFound, onProblem }: Props) 
     }
   }
 
+  const changed = entry !== postcode;
+
   return (
-    <form className="postcode" onSubmit={find} noValidate>
-      <input
-        ref={field}
-        className="blank"
-        aria-label="First half of your postcode"
-        value={entry}
-        onChange={(event) => {
-          setEntry(event.target.value);
-          if (event.target.value === postcode) onProblem(null);
-        }}
-        autoComplete="postal-code"
-        autoCapitalize="characters"
-        spellCheck={false}
-        maxLength={8}
-        aria-describedby="region"
-        aria-invalid={invalid}
-      />
-      {entry !== postcode && <button className="key" type="submit">Find region</button>}
+    <form onSubmit={find} noValidate>
+      <label className="name" htmlFor="postcode">Postcode, first half</label>
+      <div className={changed ? "box postcode changed" : "box postcode"}>
+        <input
+          ref={field}
+          id="postcode"
+          value={entry}
+          onChange={(event) => {
+            setEntry(event.target.value);
+            if (event.target.value === postcode) onProblem(null);
+          }}
+          autoComplete="postal-code"
+          autoCapitalize="characters"
+          spellCheck={false}
+          maxLength={8}
+          aria-describedby="region"
+          aria-invalid={invalid}
+        />
+        {changed ? <button type="submit">Find</button> : <span aria-hidden="true">{region}</span>}
+      </div>
     </form>
   );
 }

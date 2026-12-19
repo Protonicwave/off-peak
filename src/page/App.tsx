@@ -1,14 +1,16 @@
 import { useState } from "react";
-import { HALF_HOUR } from "../shared/forecast.ts";
-import { makePlan } from "../shared/plan.ts";
+import { makePlan, timeOf } from "../shared/plan.ts";
 import { REGIONS } from "../shared/regions.ts";
 import { answer, facts, JOBS, notice, type Job } from "../shared/wording.ts";
-import { Figures } from "./Figures.tsx";
+import { Controls } from "./Controls.tsx";
+import { Detail } from "./Detail.tsx";
 import { Horizon } from "./Horizon.tsx";
+import { remember, remembered } from "./memory.ts";
 import { Notes } from "./Notes.tsx";
 import { rememberedPlace, rememberPlace, type Place } from "./place.ts";
-import { Question } from "./Question.tsx";
 import { useForecast } from "./useForecast.ts";
+
+const DETAIL = "off-peak-detail";
 
 export function App() {
   const [{ postcode, region }, setPlace] = useState(rememberedPlace);
@@ -17,12 +19,14 @@ export function App() {
   const [daytime, setDaytime] = useState(true);
   /** The start time being tried instead of the best one. A time, not a position, so that it stays put as time passes. */
   const [tried, setTried] = useState<number | null>(null);
+  const [detailed, setDetailed] = useState(() => remembered(DETAIL, false));
 
   const latest = useForecast(region);
   const forecast = latest?.forecast ?? null;
   const place = REGIONS[region]!;
   const plan = makePlan(forecast, latest?.now ?? Date.now(), slots, daytime);
-  const triedSlot = tried === null ? null : (tried - plan.start) / HALF_HOUR;
+  /** The same as a half hour of the plan, unless the job no longer fits there. */
+  const triedSlot = plan.allowed.find((slot) => timeOf(plan, slot) === tried) ?? null;
   const warning = forecast && notice(plan, forecast);
   const { headline, sentence } = latest
     ? answer(plan, place, job, daytime)
@@ -42,7 +46,7 @@ export function App() {
         <nav aria-label="Main"><a href="#accuracy">Accuracy</a><a href="#about">About</a></nav>
       </header>
       <main>
-        <Question
+        <Controls
           postcode={postcode}
           regionName={place}
           job={job}
@@ -69,13 +73,26 @@ export function App() {
           place={place}
           job={job}
           daytime={daytime}
-          tried={triedSlot !== null && plan.allowed.includes(triedSlot) ? triedSlot : null}
+          tried={triedSlot}
           onTry={setTried}
         />
         {forecast && plan.values.length > 0 && (
           <div className="wrap">
-            <p className="facts">{facts(plan, forecast)}{daytime && " The pale hours are night, 11pm to 7am."}</p>
-            <Figures plan={plan} />
+            <div className="more">
+              <button
+                className="key"
+                type="button"
+                aria-expanded={detailed}
+                onClick={() => {
+                  setDetailed(!detailed);
+                  remember(DETAIL, !detailed);
+                }}
+              >
+                {detailed ? "Hide the detail" : "Show the detail"}
+              </button>
+              <p className="facts">{facts(plan, forecast)}{daytime && " The pale hours are night, 11pm to 7am."}</p>
+            </div>
+            {detailed && <Detail plan={plan} forecast={forecast} place={place} job={job} tried={triedSlot} />}
           </div>
         )}
         <Notes />

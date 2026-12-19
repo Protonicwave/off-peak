@@ -2,8 +2,11 @@ import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerE
 import { calendarFile } from "../shared/calendar.ts";
 import { heights, LABEL_WIDTH, labels, nights, outline, topBehind, topOver, WINDOW, windowStart } from "../shared/hill.ts";
 import { bestByDay, timeOf, type Plan } from "../shared/plan.ts";
-import { clock, dayLabel, dayName } from "../shared/times.ts";
-import { comparison, dayNote, JOBS, onlyStart, saving, type Job } from "../shared/wording.ts";
+import { capital, clock, dayLabel, dayName } from "../shared/times.ts";
+import { comparison, dayNote, gain, JOBS, onlyStart, type Job } from "../shared/wording.ts";
+
+/** How many half hours the marker's words reach each way on a phone, when they are about wind and solar. */
+const BACKUP_LABEL = 16;
 
 interface Props {
   plan: Plan;
@@ -119,7 +122,7 @@ export function Horizon({ plan, place, job, daytime, tried, onTry }: Props) {
             <button className="key" type="button" disabled={none || position === allowed.length - 1} onClick={() => moveToPosition(position + 1)}>Later</button>
           </div>
           <p className="try">
-            {compared && <><strong>{compared.when}: </strong>{compared.result}</>}
+            {compared && <><strong>{capital(compared.when)}: </strong>{compared.result}</>}
             {!compared && !none && help()}
           </p>
         </div>
@@ -191,7 +194,7 @@ function Hill({ plan, daytime, chosen }: { plan: Plan; daytime: boolean; chosen:
   const path = outline(tops);
   const layer = { path, values };
   const trying = chosen !== best;
-  const less = chosen === null ? "" : saving(plan, chosen);
+  const note = chosen === null ? "" : gain(plan, chosen);
 
   return (
     <>
@@ -206,14 +209,15 @@ function Hill({ plan, daytime, chosen }: { plan: Plan; daytime: boolean; chosen:
             style={{
               "--x": percent(chosen + slots / 2, values),
               "--top": topOver(tops, chosen, slots) / 100,
-              "--behind": topBehind(tops, chosen, slots) / 100,
+              "--behind": topBehind(tops, chosen, slots, plan.backup ? BACKUP_LABEL : undefined) / 100,
               "--job": percent(slots, values),
+              "--half": plan.backup ? "124px" : "72px",
             } as CSSProperties}
           >
             <div className="carry high">
               <div className="flag">
                 <strong>{startName(plan, chosen)}</strong>
-                {less && <span>{less} carbon</span>}
+                {note && <span>{note}</span>}
               </div>
             </div>
             <div className="carry"><div className="grip" /></div>

@@ -4,10 +4,10 @@ import type { Evening } from "./evening.ts";
 import { clock, dayName, duration } from "./times.ts";
 
 export const JOBS = {
-  wash: { noun: "wash", daytime: true },
-  dry: { noun: "drying load", daytime: true },
-  car: { noun: "car charge", daytime: false },
-  other: { noun: "job", daytime: false },
+  wash: { name: "Wash", noun: "wash", daytime: true },
+  dry: { name: "Dry", noun: "drying load", daytime: true },
+  car: { name: "Car", noun: "car charge", daytime: false },
+  other: { name: "Other", noun: "job", daytime: false },
 };
 export type Job = keyof typeof JOBS;
 
@@ -56,18 +56,22 @@ export function answer(plan: Plan, place: string, job: Job, daytime: boolean): A
       sentence: `Done by ${clock(finish)}${otherDay(finish, now, now)}. No later ${daytime ? "daytime " : ""}start in this forecast is cleaner.`,
     };
   }
-  const reason = plan.backup
-    ? `. No other ${daytime ? "daytime " : ""}start in this forecast has more wind and solar power.`
-    : `, with ${change(mean(plan, 0), mean(plan, best))} starting now.`;
   return {
     headline: `Start at ${said(best)}`,
-    sentence: `Done by ${clock(finish)}${otherDay(finish, timeOf(plan, best), now)}${reason}`,
+    sentence: `Done by ${clock(finish)}${otherDay(finish, timeOf(plan, best), now)}, with ${againstNow(plan, best)} starting now.`,
   };
 }
 
 /** A start time's carbon against starting now, short enough for the hill. Nothing if there is no comparison to make. */
 export function saving(plan: Plan, start: number): string {
   return start === 0 || plan.flat || plan.backup ? "" : against(mean(plan, 0), mean(plan, start));
+}
+
+/** What the marker on the hill says about a start time, on either forecast. */
+export function gain(plan: Plan, start: number): string {
+  if (start === 0 || plan.flat) return "";
+  if (!plan.backup) return `${saving(plan, start)} carbon`;
+  return againstNow(plan, start).replace(/ (as|than)$/, "").replace(/of$/, "of now");
 }
 
 /** What a day's button says about the best start that day. */
@@ -86,10 +90,7 @@ export function comparison(plan: Plan, tried: number): { when: string; result: s
   const difference = () => {
     if (tried === 0) return "";
     if (flat) return "just as clean, ";
-    if (!plan.backup) return `${change(mean(plan, 0), mean(plan, tried))} starting now, `;
-    const less = percentLess(mean(plan, 0), mean(plan, tried));
-    if (less === 0) return "about as much wind and solar power as starting now, ";
-    return `${less > 0 ? "less" : "more"} wind and solar power than starting now, `;
+    return `${againstNow(plan, tried)} starting now, `;
   };
   return {
     when: tried === 0 ? "Starting now" : `${clock(start)} ${dayName(start, now)}`,
@@ -109,7 +110,7 @@ export function notice(plan: Plan, { collectedAt }: Forecast): string | null {
   const age = Math.floor((plan.now - collectedAt) / HALF_HOUR);
   if (plan.values.length === 0) return null;
   if (plan.backup) {
-    return "This is a rougher guide than usual. The carbon forecast has run short, so Off-Peak is going by the wind and solar forecast for the whole of Great Britain.";
+    return "This is a rougher guide than usual. It cannot say how much carbon you would save, because the carbon forecast has run short and Off-Peak is going by the wind and solar forecast for the whole of Great Britain.";
   }
   if (age >= OLD) {
     return `This forecast is ${duration(age - (age % 2))} old. The source has not sent a usable one since, so Off-Peak is using the last good one and will keep trying.`;
@@ -148,6 +149,20 @@ export function record(evenings: Evening[]): string[] {
 /** One amount of carbon against another, without saying what either is. */
 export function against(from: number, to: number): string {
   return change(from, to).replace(/ carbon (than|as)$/, "");
+}
+
+/** A start's wind and solar power as a multiple of what there is now, or nothing if there is none now. */
+export const timesNow = (plan: Plan, start: number) =>
+  (mean(plan, 0) === 0 ? "" : `${(mean(plan, start) / mean(plan, 0)).toFixed(1).replace(".0", "")} times`);
+
+/** How a start compares, to go in front of "starting now". From double up, a multiple is easier to picture than a percentage. */
+function againstNow(plan: Plan, start: number): string {
+  const [now, then] = [mean(plan, 0), mean(plan, start)];
+  if (!plan.backup) return change(now, then);
+  if (now === 0 && then > 0) return "more wind and solar than";
+  const percent = -percentLess(now, then);
+  if (percent === 0) return "about the same wind and solar as";
+  return percent < 95 ? `${Math.abs(percent)}% ${percent > 0 ? "more" : "less"} wind and solar than` : `${timesNow(plan, start)} the wind and solar of`;
 }
 
 const count = (evenings: number) => `${evenings} ${evenings === 1 ? "evening" : "evenings"}`;
