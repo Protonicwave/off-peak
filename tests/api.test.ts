@@ -47,3 +47,11 @@ test("serves the backup when the region's forecast runs short, and the accuracy 
   await store.saveEvening(evening);
   assert.deepEqual(await (await api.request("/api/evenings")).json(), [evening]);
 });
+
+test("serves the last day's outcomes", async (t) => {
+  const { source } = await fakeSource(t);
+  const { store } = await testStore(t);
+  const outcomes = [{ at: 0, forecast: 114, actual: 68 }];
+  await store.saveOutcomes(outcomes);
+  assert.deepEqual(await (await createApi(source, store).request("/api/outcomes")).json(), outcomes);
+});

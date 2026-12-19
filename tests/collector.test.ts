@@ -120,3 +120,15 @@ test("judges each evening once its forecast has run its course, and owns up to e
   };
   assert.deepEqual(await store.evenings(), [third, second, none]);
 });
+
+test("keeps the last outcomes while the source is down", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const { fake, source } = await fakeSource(t);
+  const { store } = await testStore(t);
+  const at = Date.parse("2026-12-19T14:30Z");
+  fake.answer(200, () => ({ data: [{ from: "2026-12-19T14:30Z", intensity: { forecast: 141, actual: 187 } }] }));
+  await collect(source, store, NOW);
+  fake.answer(503, () => ({}));
+  await collect(source, store, NOW + 1);
+  assert.deepEqual(await store.outcomes(), [{ at, forecast: 141, actual: 187 }]);
+});
