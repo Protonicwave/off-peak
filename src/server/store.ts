@@ -3,7 +3,7 @@ import { DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand } from "@a
 import type { Forecast } from "../shared/forecast.ts";
 
 /** A region's number, or "national" for the whole of Great Britain. */
-export type Area = number | "national";
+type Area = number | "national";
 
 /**
  * One table holds two kinds of item:

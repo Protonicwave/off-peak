@@ -1,3 +1,4 @@
+/* node:coverage disable */ // Only wires together parts that have their own tests.
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";

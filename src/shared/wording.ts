@@ -15,7 +15,7 @@ const SHORT = 48;
 /** The collector normally succeeds every 30 minutes. */
 const OLD = 4;
 
-export interface Answer {
+interface Answer {
   headline: string;
   sentence: string;
 }
