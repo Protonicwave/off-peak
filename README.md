@@ -65,7 +65,7 @@ On 19 December 2026 the source reached about three hours ahead, although it adve
 
 The source's forecast stopped updating twice in the eight days to 19 December 2026, and the second time it ran out. Elexon's forecast of wind and solar power comes from a separate service, so Off-Peak goes by that whenever it reaches further. It covers tomorrow at most, so a healthy 48 hour carbon forecast always wins.
 
-We tested it on 302 evenings from December 2025 to December 2026, choosing a 2 hour daytime slot at 6pm and judging it by the national carbon figures. It kept 86% of the saving that a perfect forecast would have made over starting at 6pm. Subtracting it from forecast demand kept 82%. Octopus Agile prices kept 90%, but did worse than 6pm on 6% of evenings against 3%. The backup cannot say how much carbon a start saves, so the page does not either, and it covers Great Britain as a whole.
+We tested it on 302 evenings from December 2025 to December 2026, choosing a 2 hour daytime slot at 6pm and judging it by the national carbon figures. It kept 86% of the saving that a perfect forecast would have made over starting at 6pm. Subtracting it from forecast demand kept 82%. Octopus Agile prices kept 90%, but did worse than 6pm on 6% of evenings against 3%. The backup cannot say how much carbon a start saves, so the page gives its wind and solar power as a multiple of what there is now. It covers Great Britain as a whole.
 
 ### Treat a short forecast as a fault
 
@@ -77,11 +77,15 @@ Dorset and Wiltshire Fire and Rescue says [never to use washing machines or tumb
 
 ### Say the answer in words, then show it as one hill
 
-The question is a sentence whose blue words can be changed, and the headline answers it. That is enough on its own. The hill below shows why: higher is always cleaner, whether Off-Peak is going by carbon or by wind and solar. Earlier versions drew carbon as bars, where shorter was better until the backup took over and taller was.
+The controls are the question and the headline answers it. That is enough on its own. An earlier version put the controls inside a sentence, where they looked like links. The hill below shows why: higher is always cleaner, whether Off-Peak is going by carbon or by wind and solar. Earlier versions drew carbon as bars, where shorter was better until the backup took over and taller was.
 
 The hill is a straight line of time because, when [92 people read daily patterns from round and straight charts](https://doi.org/10.1109/TVCG.2019.2934784), a straight 24-hour bar chart was the most accurate and the one they preferred. A phone shows 24 hours of it at a time, because a 2 hour job would otherwise be about 16 pixels wide and hard to drag.
 
 A button for each day gives that day's best start. It moves the hill on a phone too, so there is no separate control for that.
+
+### Keep the detail behind one button
+
+People who work with energy want grams, a scale and the fuel mix, and most visitors do not. "Show the detail" adds those figures below the same answer. We chose that over beginner and professional modes, which would make people rate themselves, and the Nielsen Norman Group [advises against more than two levels](https://www.nngroup.com/articles/progressive-disclosure/). In the detail, lower carbon is drawn lower, as professionals expect, so that chart runs the opposite way to the hill and says so.
 
 ### Work out the answer in the browser
 
@@ -97,7 +101,7 @@ The page, its API and the collector run on AWS Lambda, which charges only while 
 
 ## Credits
 
-Forecasts come from the [Carbon Intensity API](https://carbonintensity.org.uk/) by the National Energy System Operator (NESO), used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). `tests/past-forecast.json` is an extract of the same data.
+Forecasts come from the [Carbon Intensity API](https://carbonintensity.org.uk/) by the National Energy System Operator (NESO), used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). `tests/past-forecast.json` and `tests/past-mix.json` are extracts of the same data.
 
 The backup forecast comes from [Elexon](https://bmrs.elexon.co.uk/). Contains BMRS data © Elexon Limited copyright and database right 2026, used under [its licence](https://www.elexon.co.uk/data/balancing-mechanism-reporting-agent/copyright-licence-bmrs-data/).
 
