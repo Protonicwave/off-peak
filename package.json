@@ -9,8 +9,10 @@
   },
   "scripts": {
     "build": "vite build",
+    "build:lambda": "vite build --config vite.lambda.config.ts && vite build --outDir build/dist",
     "start": "node src/server/main.ts",
     "dev": "vite",
+    "deploy": "pnpm build:lambda && cdk deploy",
     "check": "tsc",
     "test": "node --test --experimental-test-coverage --test-coverage-include=\"src/**/*.ts\" --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 \"tests/*.test.ts\"",
     "test:browser": "playwright test"
@@ -18,6 +20,7 @@
   "dependencies": {
     "@aws-sdk/client-dynamodb": "^3.1193.0",
     "@aws-sdk/lib-dynamodb": "^3.1193.0",
+    "@hono/aws-lambda": "^1.0.3",
     "@hono/node-server": "^2.1.13",
     "hono": "^5.0.3",
     "react": "^19.3.1",
@@ -30,6 +33,9 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "aws-cdk": "^2.1151.0",
+    "aws-cdk-lib": "^2.279.0",
+    "constructs": "^10.8.1",
     "typescript": "^7.1.2",
     "vite": "^8.4.4"
   }
