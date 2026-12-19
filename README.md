@@ -33,7 +33,7 @@ pnpm test:browser
 
 ## Put it on AWS
 
-This creates public resources in the London region of your own AWS account. It needs the [AWS command line](https://aws.amazon.com/cli/), signed in. In PowerShell:
+This creates public resources in your own AWS account, in the region that the [AWS command line](https://aws.amazon.com/cli/) is signed in to. In PowerShell:
 
 ```
 $env:ALERT_EMAIL = "you@example.com"
