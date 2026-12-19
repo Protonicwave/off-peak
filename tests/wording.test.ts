@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { HALF_HOUR } from "../src/shared/forecast.ts";
 import { makePlan } from "../src/shared/plan.ts";
-import { answer, comparison, facts, notice, saving } from "../src/shared/wording.ts";
+import { answer, comparison, facts, notice, onlyStart, saving } from "../src/shared/wording.ts";
 import { PAST_NOW, pastForecast } from "./past.ts";
 
 const EM = "the East Midlands";
@@ -68,6 +68,15 @@ test("compares a time being tried with the best one", () => {
   assert.deepEqual(comparison(plan, 0), { when: "Starting now", result: "181% more carbon than the best time, finishing by 5pm." });
   assert.deepEqual(comparison(plan, 42), { when: "Starting at 11:30am tomorrow", result: "37% more carbon than the best time, finishing at 1:30pm." });
   assert.equal(comparison(plan, 72).result, "2% more carbon than the best time, finishing at 4:30am.");
+});
+
+test("says why only one start fits", () => {
+  const words = (slots: number, daytime: boolean) => {
+    const forecast = starting("2026-12-19T16:00Z", Array(slots).fill(200));
+    return onlyStart(makePlan(forecast, forecast.start, slots, daytime), daytime);
+  };
+  assert.equal(words(4, true), "This is the only daytime start that fits before the forecast ends at 6pm today. Try a shorter job, or check back later.");
+  assert.equal(words(1, false), "This is the only start that fits before the forecast ends at 4:30pm today. Check back later.");
 });
 
 test("never divides by zero carbon", () => {

@@ -1,7 +1,7 @@
 import { useRef, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { isNight, timeOf, type Plan } from "../shared/plan.ts";
 import { clock, dayLabel, dayName, ukHour } from "../shared/times.ts";
-import { comparison, saving } from "../shared/wording.ts";
+import { comparison, onlyStart, saving } from "../shared/wording.ts";
 
 const CELLS = 24;
 const HALVES = [0, 1, 2, 3];
@@ -92,6 +92,10 @@ export function Strip({ plan, place, daytime, loading, tried, onTry }: Props) {
       "aria-valuetext": compared ? `${compared.when}: ${compared.result}` : bestText(plan, current),
     };
 
+  const help = () => {
+    if (allowed.length === 1) return onlyStart(plan, daytime);
+    return flat ? "Slide the tabs to plan a time anyway." : "Can’t do that? Slide the blue tabs to a time that suits you.";
+  };
   const visible = HALVES.filter((n) => n < 2 || loading || values.length > 2 * CELLS);
 
   return (
@@ -99,7 +103,7 @@ export function Strip({ plan, place, daytime, loading, tried, onTry }: Props) {
       <h2 className="measure">Carbon from electricity in {place}: shorter bars are cleaner</h2>
       <div
         ref={turns}
-        className={flat ? "turns flat" : "turns"}
+        className={`turns${flat ? " flat" : ""}${allowed.length < 2 ? " fixed" : ""}`}
         role="slider"
         tabIndex={0}
         aria-label="Start time"
@@ -122,7 +126,7 @@ export function Strip({ plan, place, daytime, loading, tried, onTry }: Props) {
       <div className="under">
         <p className="try">
           {compared && <><strong>{compared.when}: </strong>{compared.result}</>}
-          {!compared && !none && (flat ? "Slide the tabs to plan a time anyway." : "Can’t do that? Slide the blue tabs to a time that suits you.")}
+          {!compared && !none && help()}
         </p>
         <div className="row">
           <button className="key" type="button" disabled={none || position === 0} onClick={() => moveToPosition(position - 1)}>Earlier</button>

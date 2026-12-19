@@ -74,6 +74,13 @@ export function comparison(plan: Plan, tried: number): { when: string; result: s
   };
 }
 
+/** Why the tabs cannot move when the job fits in one place only. */
+export function onlyStart(plan: Plan, daytime: boolean): string {
+  const end = timeOf(plan, plan.values.length);
+  const advice = plan.slots > 1 ? "Try a shorter job, or check back later." : "Check back later.";
+  return `This is the only ${daytime ? "daytime " : ""}start that fits before the forecast ends at ${clock(end)} ${dayName(end, plan.now)}. ${advice}`;
+}
+
 /** A warning about the forecast, or null if there is nothing wrong with it. */
 export function notice(plan: Plan, { collectedAt }: Forecast): string | null {
   const age = Math.floor((plan.now - collectedAt) / HALF_HOUR);

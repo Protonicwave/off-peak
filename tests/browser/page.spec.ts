@@ -142,6 +142,17 @@ test("says so when the forecast is short", async ({ page }) => {
   await expect(page.locator(".half")).toHaveCount(2);
 });
 
+test("explains tabs that cannot move, until a shorter job frees them", async ({ page }) => {
+  await open(page, { ...pastForecast(9), values: [215, 219, 226, 231] });
+  const help = page.locator(".try");
+  await expect(help).toHaveText("This is the only daytime start that fits before the forecast ends at 4:30pm today. Try a shorter job, or check back later.");
+  await expect(strip(page)).toHaveCSS("cursor", "default");
+  await page.getByRole("button", { name: "30 minutes shorter" }).click();
+  await expect(help).toContainText("Slide the blue tabs");
+  await expect(strip(page)).toHaveCSS("cursor", "pointer");
+  await expect(page.getByRole("button", { name: "Later" })).toBeEnabled();
+});
+
 test("shows how old the last good forecast is", async ({ page }) => {
   await open(page, pastForecast(9), PAST_NOW + 9 * HOUR);
   await expect(page.getByText("This forecast is 9 hours old.")).toBeVisible();

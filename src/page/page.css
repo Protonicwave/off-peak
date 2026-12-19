@@ -161,6 +161,7 @@ button { cursor: pointer; touch-action: manipulation; }
 .plot { position: relative; height: 128px; align-items: end; }
 @media (min-width: 800px) { .plot { height: 144px; } }
 .turns.flat .plot { height: 48px; }
+.turns.fixed { cursor: default; }
 .bar { height: 100%; padding-inline: 1px; display: flex; align-items: flex-end; }
 .bar::before {
   content: ""; width: 100%; height: max(2px, calc(var(--v) * 64%)); background: var(--bar);
