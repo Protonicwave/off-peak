@@ -4,10 +4,10 @@ import type { Evening } from "./evening.ts";
 import { clock, dayName, duration } from "./times.ts";
 
 export const JOBS = {
-  wash: { button: "Wash", noun: "wash", daytime: true },
-  dry: { button: "Dry", noun: "drying load", daytime: true },
-  car: { button: "Car charge", noun: "car charge", daytime: false },
-  other: { button: "Other", noun: "job", daytime: false },
+  wash: { noun: "wash", daytime: true },
+  dry: { noun: "drying load", daytime: true },
+  car: { noun: "car charge", daytime: false },
+  other: { noun: "job", daytime: false },
 };
 export type Job = keyof typeof JOBS;
 
@@ -15,6 +15,12 @@ export type Job = keyof typeof JOBS;
 const SHORT = 48;
 /** The collector normally succeeds every 30 minutes. */
 const OLD = 4;
+
+/** A length in front of a job: "2 hour" wash. */
+export const jobLength = (slots: number) => duration(slots).replace(/s$/, "");
+
+/** The word before that length. 8 and 11 start with a vowel sound. */
+export const article = (slots: number) => (/^(8|11)/.test(jobLength(slots)) ? "an" : "a");
 
 interface Answer {
   headline: string;
@@ -24,7 +30,6 @@ interface Answer {
 export function answer(plan: Plan, place: string, job: Job, daytime: boolean): Answer {
   const { best, values, flat, slots, now } = plan;
   const said = (i: number) => `${clock(timeOf(plan, i))} ${dayName(timeOf(plan, i), now)}`;
-  const what = `${duration(slots).replace(/s$/, "")} ${JOBS[job].noun}`;
 
   if (values.length === 0) {
     return {
@@ -35,7 +40,7 @@ export function answer(plan: Plan, place: string, job: Job, daytime: boolean): A
   if (best === null) {
     return {
       headline: "No slot is long enough",
-      sentence: `The forecast reaches ${said(values.length)}, which leaves no ${daytime ? "daytime " : ""}room for a ${what}. Try a shorter one${daytime && values.length >= slots ? ", or allow the night" : ""}.`,
+      sentence: `The forecast reaches ${said(values.length)}, which leaves no ${daytime ? "daytime " : ""}room for ${article(slots)} ${jobLength(slots)} ${JOBS[job].noun}. Try a shorter one${daytime && values.length >= slots ? ", or allow the night" : ""}.`,
     };
   }
   if (flat) {
@@ -48,7 +53,7 @@ export function answer(plan: Plan, place: string, job: Job, daytime: boolean): A
   if (best === 0) {
     return {
       headline: "Start now",
-      sentence: `Your ${what} in ${place} would finish by ${clock(finish)}${otherDay(finish, now, now)}. No later ${daytime ? "daytime " : ""}start in this forecast is cleaner.`,
+      sentence: `Done by ${clock(finish)}${otherDay(finish, now, now)}. No later ${daytime ? "daytime " : ""}start in this forecast is cleaner.`,
     };
   }
   const reason = plan.backup
@@ -56,35 +61,43 @@ export function answer(plan: Plan, place: string, job: Job, daytime: boolean): A
     : `, with ${change(mean(plan, 0), mean(plan, best))} starting now.`;
   return {
     headline: `Start at ${said(best)}`,
-    sentence: `Your ${what} in ${place} would finish at ${clock(finish)}${otherDay(finish, timeOf(plan, best), now)}${reason}`,
+    sentence: `Done by ${clock(finish)}${otherDay(finish, timeOf(plan, best), now)}${reason}`,
   };
 }
 
-/** How much the best time saves over starting now, short enough for the chart. Nothing if it rounds to no saving, or if a backup cannot say. */
-export function saving(plan: Plan, best: number): string {
-  const percent = percentLess(mean(plan, 0), mean(plan, best));
-  return percent === 0 || plan.backup ? "" : `${percent}% less`;
+/** A start time's carbon against starting now, short enough for the hill. Nothing if there is no comparison to make. */
+export function saving(plan: Plan, start: number): string {
+  return start === 0 || plan.flat || plan.backup ? "" : against(mean(plan, 0), mean(plan, start));
 }
 
-/** What the page says about a start time the visitor is trying out. */
+/** What a day's button says about the best start that day. */
+export function dayNote(plan: Plan, start: number): string {
+  if (plan.flat) return "Very clean";
+  if (start === 0) return "No waiting";
+  if (plan.backup) return start === plan.best ? "Cleanest" : "Less clean";
+  return saving(plan, start);
+}
+
+/** What the page says about a start time the visitor is trying out. It is against starting now, as the answer is. */
 export function comparison(plan: Plan, tried: number): { when: string; result: string } {
-  const { best, flat, now } = plan;
+  const { flat, now } = plan;
   const start = timeOf(plan, tried);
   const finish = timeOf(plan, finishOf(plan, tried));
   const difference = () => {
-    if (flat || best === null) return "just as clean";
-    if (!plan.backup) return `${change(mean(plan, best), mean(plan, tried))} the best time`;
-    return percentLess(mean(plan, best), mean(plan, tried)) === 0
-      ? "about as much wind and solar power as the best time"
-      : "less wind and solar power than the best time";
+    if (tried === 0) return "";
+    if (flat) return "just as clean, ";
+    if (!plan.backup) return `${change(mean(plan, 0), mean(plan, tried))} starting now, `;
+    const less = percentLess(mean(plan, 0), mean(plan, tried));
+    if (less === 0) return "about as much wind and solar power as starting now, ";
+    return `${less > 0 ? "less" : "more"} wind and solar power than starting now, `;
   };
   return {
-    when: tried === 0 ? "Starting now" : `Starting at ${clock(start)} ${dayName(start, now)}`,
-    result: `${difference()}, finishing ${tried === 0 ? "by" : "at"} ${clock(finish)}${otherDay(finish, start, now)}.`,
+    when: tried === 0 ? "Starting now" : `${clock(start)} ${dayName(start, now)}`,
+    result: `${difference()}done by ${clock(finish)}${otherDay(finish, start, now)}.`,
   };
 }
 
-/** Why the tabs cannot move when the job fits in one place only. */
+/** Why the block cannot move when the job fits in one place only. */
 export function onlyStart(plan: Plan, daytime: boolean): string {
   const end = timeOf(plan, plan.values.length);
   const advice = plan.slots > 1 ? "Try a shorter job, or check back later." : "Check back later.";
@@ -132,9 +145,9 @@ export function record(evenings: Evening[]): string[] {
   return sentences;
 }
 
-/** One evening's carbon against starting at 6pm, for the table. */
-export function against(sixPm: number, carbon: number): string {
-  return change(sixPm, carbon).replace(/ carbon (than|as)$/, "");
+/** One amount of carbon against another, without saying what either is. */
+export function against(from: number, to: number): string {
+  return change(from, to).replace(/ carbon (than|as)$/, "");
 }
 
 const count = (evenings: number) => `${evenings} ${evenings === 1 ? "evening" : "evenings"}`;

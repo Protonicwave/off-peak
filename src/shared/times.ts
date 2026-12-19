@@ -44,7 +44,7 @@ export function dayLabel(time: number, now: number): string {
 }
 
 /** UK calendar days are counted, because a day has 23 or 25 hours when the clocks change. */
-const dayNumber = (time: number) => Date.parse(isoDate.format(time)) / DAY;
+export const dayNumber = (time: number) => Date.parse(isoDate.format(time)) / DAY;
 
 /** A length in half hours, in words. */
 export function duration(slots: number): string {

@@ -13,24 +13,23 @@
 :root {
   color-scheme: light;
 
-  /* The wall, the moulded casing and the blue tabs of a plug-in timer. */
-  --wall: oklch(0.9 0.009 245);
-  --casing: oklch(0.972 0.004 245);
-  --casing-lit: oklch(0.995 0.002 245);
+  /* A pale sky over a slate hill. Blue marks the answer and whatever can be changed. */
+  --wall: oklch(0.925 0.009 245);
+  --casing: oklch(0.985 0.003 245);
   --casing-edge: oklch(0.8 0.012 250);
-  --plate: oklch(0.925 0.007 245);
-  --slot: oklch(0.77 0.016 250);
-  --slot-deep: oklch(0.66 0.02 252);
+  --plate: oklch(0.95 0.006 245);
   --ink: oklch(0.25 0.03 262);
   --ink-quiet: oklch(0.43 0.025 260);
-  --bar: oklch(0.63 0.026 255);
-  --bar-out: oklch(0.79 0.016 250);
+  --pressed: oklch(0.86 0.02 250);
+  --hover: oklch(0.91 0.018 250);
+  --hill: oklch(0.5 0.052 257);
+  --ground: oklch(0.36 0.045 260);
+  --night: oklch(0.81 0.028 254);
   --blue: oklch(0.48 0.15 262);
-  --blue-lit: oklch(0.57 0.145 260);
   --blue-deep: oklch(0.38 0.13 264);
+  --blue-soft: oklch(0.7 0.1 260);
   --alert: oklch(0.45 0.15 28);
 
-  --step--1: 0.875rem;
   --step-0: 1.0625rem;
   --step-1: clamp(1.1875rem, 1.1rem + 0.4vw, 1.5rem);
   --step-2: clamp(1.5rem, 1.35rem + 0.65vw, 2rem);
@@ -39,41 +38,27 @@
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px;
   --s6: 32px; --s7: 48px; --s8: 64px; --s9: 96px;
 
-  --r-tab: 4px;
-  --tab-height: 32px;
-  --tab-travel: 18px;
   --r-control: 8px;
-  --r-casing: 20px;
-
-  --shade: 0.35 0.03 255;
-  --shadow-casing:
-    inset 0 1px 0 var(--casing-lit),
-    0 1px 1px oklch(var(--shade) / 0.12),
-    0 4px 4px oklch(var(--shade) / 0.06),
-    0 12px 12px oklch(var(--shade) / 0.06),
-    0 28px 28px oklch(var(--shade) / 0.07);
+  --r-day: 12px;
 
   --dur-1: 120ms;
-  --dur-settle: 500ms;
-  --spring-settle: linear(0, 0.005 1.2%, 0.023 2.8%, 0.094 6%, 0.494 18.8%, 0.591 22.2%,
-    0.67 25.5%, 0.738 28.7%, 0.795 32%, 0.845 35.5%, 0.884 39%, 0.921 43.2%, 0.95 48%,
-    0.972 53.2%, 0.986 59%, 0.995 65.5%, 1 73.5%, 1);
+  --dur-slide: 450ms;
+  --ease-slide: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body {
   margin: 0;
-  background: var(--wall);
+  background: linear-gradient(to bottom in oklch, var(--casing), var(--wall) 640px);
   color: var(--ink);
   font: 400 var(--step-0)/1.5 "National Park", "National Park Fallback", sans-serif;
 }
-h1, h2, p, fieldset { margin: 0; padding: 0; border: 0; }
-fieldset { min-width: 0; }
+h1, h2, p { margin: 0; }
 p { text-wrap: pretty; }
 a { color: inherit; text-underline-offset: 0.18em; text-decoration-thickness: 1px; }
 a:hover { text-decoration-thickness: 2px; }
-button, input, select { font: inherit; color: inherit; }
+button, input, select { font: inherit; color: inherit; letter-spacing: inherit; }
 button { cursor: pointer; touch-action: manipulation; }
 :focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
 .nowrap { white-space: nowrap; }
@@ -93,138 +78,107 @@ button { cursor: pointer; touch-action: manipulation; }
 .mark { font-weight: 700; font-size: 1.375rem; text-decoration: none; letter-spacing: -0.01em; }
 .top nav { display: flex; gap: var(--s5); }
 
+/* The question, a sentence whose blue words can be changed */
+.ask { font-size: var(--step-1); line-height: 44px; }
+.blank {
+  appearance: none; field-sizing: content; max-width: 100%; min-height: 44px; padding: 0; border: 0; border-radius: 2px;
+  font-weight: 700; color: var(--blue); cursor: pointer;
+  background: linear-gradient(var(--blue), var(--blue)) 0 calc(50% + 0.75em) / 100% 2px no-repeat;
+}
+.blank:hover { background-color: var(--hover); }
+.postcode { display: inline; }
+.postcode .blank { width: 4.5ch; min-width: 2ch; text-transform: uppercase; cursor: text; }
+.postcode .blank[aria-invalid="true"] { color: var(--alert); }
+.postcode .key { margin-left: var(--s2); font-size: 1rem; line-height: 1.5; }
+@supports (field-sizing: content) { .postcode .blank { width: auto; } }
+.hint { font-size: 1rem; color: var(--ink-quiet); max-width: 70ch; }
+.hint.error { color: var(--alert); font-weight: 700; }
+
 /* The answer */
-.answer { padding-block: clamp(16px, 3vw, 40px) var(--s6); }
+.answer { padding-block: var(--s5); }
 .answer h1 {
   font-size: var(--step-6); font-weight: 700; line-height: 1; letter-spacing: -0.025em;
   text-wrap: balance;
 }
-.answer h1 + p { margin-top: var(--s5); font-size: var(--step-1); line-height: 1.4; max-width: 58ch; }
-.notice { margin-top: var(--s4); max-width: 62ch; font-weight: 700; }
+.answer h1 + p { margin-top: var(--s4); font-size: var(--step-1); line-height: 1.4; max-width: 58ch; }
+.notice { margin-top: var(--s3); max-width: 70ch; color: var(--ink-quiet); }
 
-/* The question */
-.question { display: grid; gap: var(--s5) var(--s7); padding-bottom: var(--s6); }
-@media (min-width: 1100px) { .question { grid-template-columns: auto auto auto 1fr; align-items: start; } }
-.legend { display: block; font-weight: 700; margin-bottom: var(--s2); padding: 0; }
-.row { display: flex; gap: var(--s2); align-items: center; }
-.field, .key {
-  min-height: 48px; border-radius: var(--r-control);
-  border: 1px solid var(--ink-quiet); background: var(--casing);
+/* Other times */
+.controls { display: grid; align-items: start; gap: var(--s4) var(--s7); }
+.row { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
+.key {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding-inline: var(--s4);
+  border: 1px solid var(--ink-quiet); border-radius: var(--r-control); background: var(--casing);
+  text-decoration: none; transition: background-color var(--dur-1);
 }
-.field { width: 7rem; padding-inline: var(--s3); font-size: 1.125rem; text-transform: uppercase; }
-.field[aria-invalid="true"] { border: 2px solid var(--alert); }
-.key { padding-inline: var(--s4); transition: background-color var(--dur-1); }
-a.key { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
-.key:hover { background: var(--casing-lit); box-shadow: inset 0 0 0 1px var(--ink-quiet); }
-.key:active { background: var(--slot); }
-.key[disabled] {
-  color: var(--ink-quiet); border-color: var(--casing-edge); background: none;
-  box-shadow: none; cursor: not-allowed;
+.key:hover { background: var(--hover); }
+.key:active { background: var(--pressed); }
+.key[disabled] { color: var(--ink-quiet); border-color: var(--casing-edge); background: none; cursor: not-allowed; }
+.key.main { background: var(--blue); border-color: var(--blue); color: var(--casing); font-weight: 700; }
+.key.main:is(:hover, :active) { background: var(--blue-deep); }
+.try { margin-top: var(--s4); min-height: 3em; max-width: 52ch; }
+.days { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--s2); min-height: 80px; }
+.day {
+  display: flex; flex-direction: column; text-align: left; padding: 10px var(--s2); line-height: 1.25; font-size: 0.9375rem;
+  border: 2px solid var(--casing-edge); border-radius: var(--r-day); background: var(--casing); transition: border-color var(--dur-1);
 }
-.hint { margin-top: var(--s2); font-size: 1rem; color: var(--ink-quiet); max-width: 30ch; }
-/* The zero width keeps a long name or message from pushing the other questions along. */
-#region { width: 0; min-width: 100%; color: var(--ink); font-weight: 700; }
-#region.error { color: var(--alert); }
-.jobs { display: flex; }
-.jobs label { position: relative; flex: 1 1 auto; }
-.jobs input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
-.jobs span {
-  display: grid; place-items: center; min-height: 48px; padding-inline: var(--s4);
-  background: var(--casing); border: 1px solid var(--ink-quiet); margin-left: -1px; white-space: nowrap;
-}
-.jobs label:first-child span { border-radius: var(--r-control) 0 0 var(--r-control); margin-left: 0; }
-.jobs label:last-child span { border-radius: 0 var(--r-control) var(--r-control) 0; }
-.jobs input:hover + span { background: var(--casing-lit); }
-.jobs input:active + span { background: var(--slot); }
-.jobs input:checked + span { background: var(--blue); border-color: var(--blue); color: var(--casing-lit); font-weight: 700; }
-.jobs input:focus-visible + span { outline: 3px solid var(--blue); outline-offset: 3px; z-index: 1; position: relative; }
-.length output { min-width: 5.5rem; text-align: center; font-size: 1.125rem; font-weight: 700; white-space: nowrap; }
-.step { width: 48px; padding: 0; font-size: 1.5rem; line-height: 1; }
-.check { display: flex; gap: var(--s3); align-items: center; min-height: 48px; cursor: pointer; }
-.check input { width: 24px; height: 24px; margin: 0; accent-color: var(--blue); flex: none; }
-
-/* The strip: two turns of the dial, unrolled */
-.casing {
-  background: linear-gradient(to bottom in oklch, var(--casing-lit), var(--casing) 30%);
-  border: 1px solid var(--casing-edge);
-  border-radius: var(--r-casing);
-  box-shadow: var(--shadow-casing);
-  padding: var(--s5) clamp(12px, 2.6vw, 36px) var(--s5);
-}
-.measure { font-size: 1.125rem; line-height: 1.3; margin-bottom: var(--s3); }
-.turns {
-  display: grid; cursor: pointer; touch-action: pan-y;
-  border-radius: var(--r-control); user-select: none; -webkit-user-select: none;
-}
-@media (min-width: 800px) { .turns { grid-template-columns: 1fr 1fr; } }
-.half { min-width: 0; }
-.cells { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); }
-.plot { position: relative; height: 128px; align-items: end; }
-@media (min-width: 800px) { .plot { height: 144px; } }
-.turns.flat .plot { height: 48px; }
-.turns.fixed { cursor: default; }
-.bar { height: 100%; padding-inline: 1px; display: flex; align-items: flex-end; }
-.bar::before {
-  content: ""; width: 100%; height: max(2px, calc(var(--v) * 64%)); background: var(--bar);
-  border-radius: 1px 1px 0 0;
-}
-.bar.none::before { content: none; }
-.bar.out::before { background: var(--bar-out); }
-.bar.best::before { background: var(--blue); }
-.bar.tried::before { background: var(--ink); }
-/* These start at their own half hour, unless that would run them off the end of the row.
-   92px is LABEL_WIDTH half hours on a phone 375px wide. */
-.reading, .days span { left: min(var(--c) / 24 * 100%, 100% - 92px); }
-.reading {
-  position: absolute; font-weight: 700; line-height: 1.1; white-space: nowrap; padding-bottom: 5px;
-  font-size: 1rem; pointer-events: none;
-}
-.reading .when { display: block; }
-.reading.is-best { color: var(--blue); }
-.reading.is-best .when { font-size: 1.25rem; }
-.slot {
-  position: relative; height: var(--tab-height); padding-block: 2px;
-  background: linear-gradient(to bottom in oklch, var(--slot-deep), var(--slot) 45%);
-}
-.half:nth-child(odd) .slot { border-radius: var(--r-tab) 0 0 var(--r-tab); }
-.half:nth-child(even) .slot { border-radius: 0 var(--r-tab) var(--r-tab) 0; }
-.tab {
-  margin-inline: 1px; border-radius: var(--r-tab);
-  background: linear-gradient(to bottom in oklch, var(--casing-lit), var(--plate) 70%);
-  box-shadow: inset 0 -2px 0 var(--casing-edge), 0 1px 1px oklch(var(--shade) / 0.4);
-}
-.tab.set {
-  background: linear-gradient(to bottom in oklch, var(--blue-lit), var(--blue) 35%);
-  box-shadow: inset 0 1px 0 var(--blue-lit), inset 0 -3px 0 var(--blue-deep), 0 4px 5px oklch(var(--shade) / 0.45);
-  transform: translateY(var(--tab-travel));
-  position: relative; z-index: 1;
-}
-.plate {
-  grid-row: 1; display: grid; place-items: center; min-width: 0; overflow: hidden;
-  font-size: var(--step--1); line-height: 1; color: var(--ink-quiet); white-space: nowrap;
-  background: var(--plate); border-radius: var(--r-tab); margin-inline: 1px;
-  box-shadow: inset 0 1px 0 var(--casing-lit), 0 1px 1px oklch(var(--shade) / 0.3);
-}
+.day:hover { border-color: var(--ink-quiet); }
+.day:active { background: var(--hover); }
+.day[aria-pressed="true"] { border-color: var(--blue); }
+.day strong { font-size: 1.125rem; }
+.day.best strong { color: var(--blue); }
 @media (min-width: 800px) {
-  .plate.joins { margin-right: 0; border-radius: var(--r-tab) 0 0 var(--r-tab); color: transparent; }
-  .plate.joined { margin-left: 0; justify-items: start; border-radius: 0 var(--r-tab) var(--r-tab) 0; }
+  .controls { grid-template-columns: 1fr minmax(0, 520px); }
+  .day { padding-inline: 14px; }
+  .day strong { font-size: 1.375rem; }
 }
-.axis {
-  position: relative; height: 24px; margin-top: 22px;
-  font-size: var(--step--1); line-height: 1.2; color: var(--ink-quiet);
-}
-.axis span { position: absolute; top: 0; padding: 4px 0 0 5px; border-left: 1px solid var(--bar); white-space: nowrap; }
-.axis .now { color: var(--ink); font-weight: 700; border-left: 2px solid var(--ink); }
-.days { position: relative; height: 20px; font-size: var(--step--1); line-height: 1.2; font-weight: 700; }
-.days span { position: absolute; padding-left: 6px; white-space: nowrap; }
-/* On a wide screen the second half carries on from the first, which has already named the day. */
-@media (min-width: 800px) { .half:nth-child(even) .carried { display: none; } }
 
-.under { display: grid; gap: var(--s4) var(--s7); margin-top: var(--s5); }
-@media (min-width: 800px) { .under { grid-template-columns: 1fr auto; align-items: center; } }
-.try { min-height: 3em; }
-@media (min-width: 800px) { .try { min-height: 1.5em; } }
-.under .row { flex-wrap: wrap; }
+/* The hill. It fills the width of the page, and a phone shows 24 hours of it at a time. */
+.view {
+  --rise: 200px; --foot: 40px; --headroom: 92px;
+  overflow: hidden; height: calc(var(--rise) + var(--foot) + var(--headroom));
+  background: linear-gradient(var(--ground), var(--ground)) bottom / 100% var(--foot) no-repeat;
+  cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none;
+}
+.view:active { cursor: grabbing; }
+.view.fixed { cursor: default; }
+.view:focus-visible { outline-offset: -3px; }
+.hill { position: relative; height: 100%; --left: 0%; --right: 100%; }
+.hill svg { position: absolute; left: 0; bottom: calc(var(--foot) - 1px); width: 100%; height: calc(var(--rise) + 1px); fill: var(--hill); }
+.hill .night { fill: var(--night); }
+.hill .was-best { fill: var(--blue-soft); }
+.hill .block { fill: var(--blue); }
+.hill .block.tried { fill: var(--ink); }
+.marker { color: var(--blue); }
+.marker.tried { color: var(--ink); }
+/* These cover the whole hill, so that a percentage of their own size is a place on it. */
+.carry {
+  position: absolute; inset: 0 0 var(--foot); pointer-events: none;
+  transform: translate(var(--x), calc(var(--rise) * var(--top) * -1 - 6px));
+}
+/* 72px is half the widest flag, which keeps it inside the part of the hill on show. */
+.carry.high {
+  transform: translate(
+    clamp(var(--left) + 72px, var(--x), var(--right) - 72px),
+    calc(max(var(--rise) * var(--top) + 34px, var(--rise) * var(--behind) + 6px) * -1)
+  );
+}
+.flag, .grip { position: absolute; left: 0; bottom: 0; translate: -50%; }
+.flag { display: grid; justify-items: center; line-height: 1.2; white-space: nowrap; font-size: 0.9375rem; }
+.flag strong { font-size: 1.5rem; line-height: 1.1; }
+.flag span { color: var(--ink); }
+.grip { display: grid; place-items: center; width: max(44px, var(--job)); height: 20px; border-radius: 10px; background: currentColor; }
+.grip::before { content: ""; width: 18px; height: 6px; background: radial-gradient(circle, var(--casing) 1.5px, transparent 2px) 0 0 / 6px 6px; }
+.label { position: absolute; bottom: 0; line-height: var(--foot); padding-left: 10px; font-size: 0.9375rem; font-weight: 700; color: var(--casing); white-space: nowrap; }
+@media (max-width: 799px) {
+  .view { --rise: 180px; }
+  .hill { width: calc(var(--wide) * 100%); transform: translateX(calc(var(--from) * -1)); --left: var(--from); --right: var(--to); }
+  .label.beyond { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sliding :is(.hill, .carry) { transition: transform var(--dur-slide) var(--ease-slide); }
+  .sliding .block { transition: clip-path var(--dur-slide) var(--ease-slide); }
+}
 
 .facts { margin-top: var(--s5); color: var(--ink-quiet); max-width: 70ch; }
 details { margin-top: var(--s2); }
@@ -252,13 +206,3 @@ tbody tr:nth-child(even) { background: var(--plate); }
 .notes p { max-width: 60ch; }
 .notes p + p { margin-top: var(--s4); }
 section[id] { scroll-margin-top: var(--s5); }
-
-@media (max-width: 1099px) { #when-label { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); } }
-@media (max-width: 520px) {
-  .question { gap: var(--s4); }
-  .jobs span { padding-inline: var(--s2); }
-  .under .key { flex: 1 1 auto; padding-inline: var(--s3); }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .tab { transition: transform var(--dur-settle) var(--spring-settle) calc(var(--k, 0) * 60ms); }
-}

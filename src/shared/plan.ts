@@ -1,5 +1,5 @@
 import { HALF_HOUR, type Forecast } from "./forecast.ts";
-import { ukHour } from "./times.ts";
+import { dayNumber, ukHour } from "./times.ts";
 
 /** At or below this many g per kWh all the way through, no time is worth waiting for. */
 const FLAT_LIMIT = 20;
@@ -33,10 +33,24 @@ export function makePlan(forecast: Forecast | null, clock: number, slots: number
     if (!daytime || !runsAtNight(plan, s)) plan.allowed.push(s);
   }
   for (const s of plan.allowed) {
-    if (plan.best === null || (backup ? mean(plan, s) > mean(plan, plan.best) : mean(plan, s) < mean(plan, plan.best))) plan.best = s;
+    if (plan.best === null || cleaner(plan, s, plan.best)) plan.best = s;
   }
   return plan;
 }
+
+/** The best start on each day that has one, in order. */
+export function bestByDay(plan: Plan): number[] {
+  const days = new Map<number, number>();
+  for (const s of plan.allowed) {
+    const day = dayNumber(timeOf(plan, s));
+    const best = days.get(day);
+    if (best === undefined || cleaner(plan, s, best)) days.set(day, s);
+  }
+  return [...days.values()];
+}
+
+const cleaner = (plan: Plan, a: number, b: number) =>
+  plan.backup ? mean(plan, a) > mean(plan, b) : mean(plan, a) < mean(plan, b);
 
 export const timeOf = (plan: Plan, i: number) => plan.start + i * HALF_HOUR;
 
