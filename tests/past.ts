@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import type { Forecast } from "../src/shared/forecast.ts";
+import type { Forecast, Mix } from "../src/shared/forecast.ts";
 
 const file = JSON.parse(readFileSync(new URL("past-forecast.json", import.meta.url), "utf8"));
 
@@ -11,3 +11,6 @@ export const pastForecast = (region: 1 | 9 | 13): Forecast => ({
   start: PAST_NOW,
   values: file.regions[region],
 });
+
+/** Where the East Midlands' electricity came from in the same 48 hours. */
+export const pastMix: Mix = JSON.parse(readFileSync(new URL("past-mix.json", import.meta.url), "utf8"));

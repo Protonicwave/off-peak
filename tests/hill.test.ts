@@ -74,3 +74,8 @@ test("drops a label that has no room", () => {
   assert.deepEqual(texts("2026-12-19T22:00Z"), ["Tomorrow", "midday"]);
   assert.deepEqual(texts("2026-12-19T10:00Z"), ["Now", "Tomorrow"]);
 });
+
+test("looks further behind a longer label", () => {
+  const tops = [...Array(20).fill(10), 80, ...Array(20).fill(10)];
+  assert.deepEqual([9, 16].map((reach) => topBehind(tops, 6, 2, reach)), [10, 80]);
+});

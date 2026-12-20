@@ -13,7 +13,7 @@ const EXPECTED = 84;
 const WEEK = 7 * 48 * HALF_HOUR;
 
 /**
- * Stores whatever usable forecasts the sources have, and judges past ones. Says whether all of that worked.
+ * Stores whatever usable forecasts the sources have and the last day's outcomes, and judges past forecasts. Says whether all of that worked.
  * A failure stores nothing, so the last good forecast stays the latest. A short forecast is stored, but is still a failure.
  */
 export async function collect(source: Source, store: Store, now: number): Promise<boolean> {
@@ -26,6 +26,7 @@ export async function collect(source: Source, store: Store, now: number): Promis
     source.regional(now).then((forecasts) =>
       Promise.all([...forecasts].map(([region, forecast]) => store.saveForecast(region, forecast)))),
     source.windAndSolar(now).then((forecast) => store.saveForecast("backup", forecast)),
+    source.outcomes(now).then(store.saveOutcomes),
     judgeEvenings(source, store, now),
   ]);
   const failures = results.filter((result) => result.status === "rejected");

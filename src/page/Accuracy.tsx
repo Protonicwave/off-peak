@@ -1,18 +1,10 @@
-import { useEffect, useState } from "react";
 import type { Evening } from "../shared/evening.ts";
 import { clock, dayName } from "../shared/times.ts";
 import { against, record } from "../shared/wording.ts";
+import { useRecord } from "./useRecord.ts";
 
 export function Accuracy() {
-  const [evenings, setEvenings] = useState<Evening[] | null>(null);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    fetch("/api/evenings")
-      .then((response) => (response.ok ? response.json() : Promise.reject(new Error("No record"))))
-      .then(setEvenings)
-      .catch(() => setFailed(true));
-  }, []);
+  const { items: evenings, failed } = useRecord<Evening>("/api/evenings");
 
   return (
     <>

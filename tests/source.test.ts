@@ -86,3 +86,34 @@ test("says what happened only when every half hour is known", async (t) => {
   fake.answer(200, () => ({ data: [before, first, period("2026-12-19T15:30Z", null)] }));
   assert.equal(await source.actual(START, end), null);
 });
+
+test("reads the fuel mix, but only when it is there for every fuel and half hour", async (t) => {
+  const { fake, source } = await fakeSource(t);
+  const fuels = ["gas", "coal", "imports", "biomass", "hydro", "nuclear", "solar", "wind", "other"];
+  const generationmix = fuels.map((fuel, perc) => ({ fuel, perc }));
+  const answerWith = (mixes: unknown[]) => fake.answer(200, () => ({
+    data: periods(mixes.length, {}).map((period, i) => ({
+      ...period,
+      regions: Array.from({ length: 14 }, (_, id) => ({ regionid: id + 1, intensity: { forecast: 108 }, generationmix: mixes[i] })),
+    })),
+  }));
+  answerWith([generationmix, generationmix]);
+  const whole = (await source.regional(NOW)).get(9)!;
+  assert.deepEqual([whole.mix!.gas, whole.mix!.other], [[0, 0], [8, 8]]);
+  for (const odd of [generationmix.slice(1), [], "none", [{ fuel: "gas", perc: -1 }]]) {
+    answerWith([generationmix, odd]);
+    const { mix, values } = (await source.regional(NOW)).get(9)!;
+    assert.deepEqual([mix, values], [undefined, [108, 108]]);
+  }
+});
+
+test("reads the last day's outcomes, leaving out half hours that are not known yet", async (t) => {
+  const { fake, source } = await fakeSource(t);
+  const period = (from: string, forecast: number | null, actual: number | null) => ({ from, intensity: { forecast, actual } });
+  fake.answer(200, () => ({ data: [
+    period("2026-12-18T14:30Z", 1, 1), period("2026-12-18T15:00Z", 114, 68), period("2026-12-18T15:30Z", null, 66),
+    period("2026-12-19T14:30Z", 141, null), period("2026-12-19T15:00Z", 150, 151),
+  ] }));
+  assert.deepEqual(await source.outcomes(NOW), [{ at: START - 48 * HALF_HOUR, forecast: 114, actual: 68 }]);
+  assert.deepEqual(fake.requests, ["/intensity/2026-12-18T15:00Z/2026-12-19T15:00Z"]);
+});
